@@ -504,7 +504,7 @@ async function putOnDeck(r){
   else{toast('Geen preview gevonden. Tijd voor de echte plaat 😉');paintDeck()}
 }
 function togglePlay(){if(!S.deck)return;S.deckPaused=!S.deckPaused;
-  if(P.rec===S.deck&&P.a.src){if(S.deckPaused)tapeStop(P.a);else tapeStart(P.a)}
+  if(P.rec===S.deck&&P.a.src){if(S.deckPaused)P.a.pause();else P.a.play().catch(()=>{})}
   else if(!S.deckPaused){previews(S.deck.artist,S.deck.title).then(pv=>{if(pv.length&&!S.deckPaused)playQueue(S.deck,pv.slice(0,16),0)})}
   paintDeck()}
 $('#deckPlay').onclick=()=>S.deck?togglePlay():toast('Kies eerst een plaat');
@@ -910,6 +910,6 @@ boot();
 }
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="room.js?v=20261203c"></script>
+<script type="module" src="room.js?v=20261203d"></script>
 </body>
 </html>
