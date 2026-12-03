@@ -310,7 +310,7 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 #v-shelf #views{top:calc(env(safe-area-inset-top,0px) + 12px);left:14px;transform:none;z-index:6}
 #v-shelf #views button{min-height:36px;padding:0 13px}
 @media(min-width:700px){#v-shelf #views{left:50%;transform:translateX(-50%)}}
-#v-shelf .deckbar{position:absolute;left:12px;right:12px;top:calc(var(--rh) - 118px);max-width:520px;margin:0 auto!important;z-index:6;margin:0;transition:opacity .3s,transform .3s}
+#v-shelf .deckbar{position:absolute;left:12px;right:12px;top:calc(var(--rh) - 96px);max-width:520px;margin:0 auto!important;z-index:6;margin:0;transition:opacity .3s,transform .3s}
 #v-shelf .deckbar.off{opacity:0;transform:translateY(12px);pointer-events:none}
 
 #v-spin .dig.first{margin-top:0;border-top:0;padding-top:4px}
@@ -319,7 +319,7 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 </style>
 <script>
 // always run the newest build: GitHub Pages caches index.html for ~10 minutes, so check a tiny version file
-(function(){var APPV='20261203j';function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(v){v=(v||'').trim();
+(function(){var APPV='20261203k';function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(v){v=(v||'').trim();
   if(v&&v!==APPV){var p=new URLSearchParams(location.search);if(p.get('v')===v)return;p.set('v',v);location.replace(location.pathname+'?'+p.toString()+location.hash)}}).catch(function(){})}
   chk();document.addEventListener('visibilitychange',function(){if(!document.hidden)chk()})})();
 </script>
@@ -794,7 +794,7 @@ function storeSlots(){const ts=tasteStyles().map(([s])=>s);for(const e of ['Hous
   return ts.slice(0,6).map(g=>({genre:g,recs:S.coll.filter(r=>(r.styles||[]).includes(g)||(r.genres||[]).includes(g)).slice(0,8).map(roomRec)}))}
 function feedStore(){if(!ST())return;S.storeSlots=storeSlots();ST().setData(S.storeSlots)}
 function ensureStore(){if(ST()){return}if(storeLoading)return;storeLoading=true;
-  import('./store.js?v=20261203j').catch(()=>{const l=$('#storeLoad');if(l)l.textContent='De winkel laden lukt niet. Kies hierboven een genre.'})}
+  import('./store.js?v=20261203k').catch(()=>{const l=$('#storeLoad');if(l)l.textContent='De winkel laden lukt niet. Kies hierboven een genre.'})}
 window.addEventListener('storeready',()=>{feedStore();ST().on.pick=k=>openBin(k)});
 function setDig(mode){$('#v-swipe').dataset.dig=mode;S.dig=mode;
   if(mode==='store'){if(P.rec&&S.sdeck.includes(P.rec))P.a.pause();ST()&&ST().overview()}}
@@ -882,7 +882,7 @@ let scan=null;
 function validCode(c){if(/^\d{6,7}$/.test(c))return true;if(!/^(\d{8}|\d{12,13})$/.test(c))return false;const d=c.split('').map(Number),k=d.pop();let t=0;d.reverse().forEach((x,i)=>t+=x*(i%2?1:3));return (10-t%10)%10===k}
 async function getDetector(){const F=['ean_13','ean_8','upc_a','upc_e'];
   if('BarcodeDetector' in window){try{const sup=await BarcodeDetector.getSupportedFormats();if(sup.includes('ean_13'))return new BarcodeDetector({formats:F})}catch(e){}}
-  const m=await import('./scanlib.js?v=20261203j');return new m.BarcodeDetector({formats:F})}
+  const m=await import('./scanlib.js?v=20261203k');return new m.BarcodeDetector({formats:F})}
 function stopScan(){if(!scan)return;clearTimeout(scan.t);scan.stream.getTracks().forEach(t=>t.stop());scan=null;$('#reader').innerHTML='';$('#reader').classList.remove('on');$('#camBtn').textContent='Start camera'}
 async function startScan(){const b=$('#camBtn'),box=$('#reader');b.disabled=true;b.textContent='Camera starten…';
   try{const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}});
@@ -953,8 +953,15 @@ $('#wSort').addEventListener('change',renderWant);
 $('#wGrid').addEventListener('click',e=>{const b=e.target.closest('.wcard');if(!b)return;const r=S.wants.find(x=>String(x.id)===b.dataset.id);if(r)openRelease(r)});
 
 /* ================= views ================= */
+
+/* Kamer fills exactly the space between its top and the tab bar (iPhone safe areas included) */
+function fitRoom(){const v=$('#v-shelf'),room=$('#room'),tabs=$('#tabs');if(!v||!room||!tabs||S.view!=='shelf')return;
+  const top=room.getBoundingClientRect().top+scrollY,bar=tabs.getBoundingClientRect().top+scrollY;const h=Math.max(320,Math.round(bar-top));
+  v.style.setProperty('--rh',h+'px')}
+addEventListener('resize',()=>requestAnimationFrame(fitRoom));addEventListener('load',()=>setTimeout(fitRoom,60));setTimeout(fitRoom,300);addEventListener('orientationchange',()=>setTimeout(fitRoom,300));
 function showView(v){S.view=v;$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   if(v==='spin')requestAnimationFrame(layout);
+  if(v==='shelf')requestAnimationFrame(()=>{scrollTo(0,0);fitRoom()});
   if(v==='spin'){renderSpinChips();if(!S.three)deal()}
   if(v==='swipe'){ensureStore();feedStore();renderSwipeChips();crateBack();setDig(S.dig||'store');if(S.dig==='bin'){if(!S.sdeck.length)fillDeck();else renderCrate()}}
   else if(P.rec&&S.sdeck.includes(P.rec))P.a.pause();
@@ -993,6 +1000,6 @@ boot();
 }
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="room.js?v=20261203j"></script>
+<script type="module" src="room.js?v=20261203k"></script>
 </body>
 </html>
