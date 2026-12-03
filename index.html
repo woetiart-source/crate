@@ -613,10 +613,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('.pl[data-u]');if
 /* ================= release sheet ================= */
 const relCache={};
 async function release(id){if(relCache[id])return relCache[id];return relCache[id]=await dg('/releases/'+id)}
+function dspPills(r){const q=encodeURIComponent(r.artist+' '+r.title);return [['Spotify','https://open.spotify.com/search/'+q],['Apple Music','https://music.apple.com/search?term='+q],['Deezer','https://www.deezer.com/search/'+q+'/album']].map(([n,u])=>`<a class="pill" href="${u}" target="_blank" rel="noopener">▶ ${n}</a>`).join('')}
 function linksHTML(r){const q=encodeURIComponent(r.artist+' '+r.title);return `<div class="links">
 <a class="pill" href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener">Spotify</a>
 <a class="pill" href="https://music.apple.com/search?term=${q}" target="_blank" rel="noopener">Apple Music</a>
 <a class="pill" href="https://music.youtube.com/search?q=${q}" target="_blank" rel="noopener">YouTube Music</a>
+<a class="pill" href="https://www.deezer.com/search/${q}/album" target="_blank" rel="noopener">Deezer</a>
 <a class="pill" href="https://tidal.com/search?q=${q}" target="_blank" rel="noopener">Tidal</a>
 ${r.id?`<a class="pill" href="https://www.discogs.com/release/${encodeURIComponent(r.id)}" target="_blank" rel="noopener">Discogs</a>`:''}</div>`}
 function stripDg(t){return String(t||'').replace(/\[(a|l|m|r)=([^\]]+)\]/g,'$2').replace(/\[(a|l|m|r)\d+\]/g,'').replace(/\[url=[^\]]*\]([^\[]*)\[\/url\]/g,'$1').replace(/\[\/?[biu]\]/g,'').trim()}
@@ -633,6 +635,7 @@ async function openRelease(r){
   <div class="acts">${owned?`<button class="btn" id="deckBtn">Op de draaitafel</button>`:''}${PUBLIC?'':owned?`<button class="btn ${inst?.rating>=5?'dark':'ghost'}" id="favBtn">${inst?.rating>=5?'★ Favoriet':'☆ Favoriet'}</button>`:`<button class="btn" id="addColl">+ Collectie</button>`}
   ${PUBLIC||owned?'':wanted?`<button class="btn ghost" id="delWant">✕ Van wantlist</button><button class="btn ghost" id="gotIt">✓ Gekocht</button>`:`<button class="btn ghost" id="addWant">♡ Wantlist</button>`}
   <button class="btn ghost" id="playAll">▶ Preview</button></div>
+  <div class="links" style="justify-content:center;margin:4px 0 6px">${dspPills(r)}</div>
   ${r.notes?`<div class="sec"><h3>Mijn notities</h3><div class="prof">${esc(r.notes)}</div></div>`:''}
   <div class="sec" id="trkSec"><h3>Tracklist</h3><div class="load">Laden…</div></div>
   <div class="sec" id="colSec" style="display:none"></div>
@@ -732,7 +735,8 @@ function paintInfo(){const c=S.sdeck[0];const box=$('#sinfo');if(!c){return}
   <div class="tags">${tagsOf(c).slice(0,6).map(g=>`<span class="tag">${esc(g)}</span>`).join('')}</div>
   ${c.profile?`<p class="small" style="margin:10px 0 0">${esc(c.profile)}${c.profile.length>=320?'…':''}</p>`:''}
   ${c.coll?.length?`<p class="small" style="margin:8px 0 0"><b>Met:</b> ${c.coll.slice(0,6).map(([n])=>esc(n)).join(', ')}</p>`:''}
-  <p class="small mute2" style="margin:8px 0 0">${c.tracks?.length?c.tracks.length+' tracks':c.rich?'':'Info laden…'}${c.pv&&!c.pv.length?' · geen preview beschikbaar':''}</p>`;
+  <p class="small mute2" style="margin:8px 0 0">${c.tracks?.length?c.tracks.length+' tracks':c.rich?'':'Info laden…'}${c.pv&&!c.pv.length?' · geen preview beschikbaar':''}</p>
+  <div class="links" style="margin-top:10px">${dspPills(c)}</div>`;
   const el=$('#crateCards .rcard.cur');
   if(c.pv?.length){const n=c.pv.length,ix=[...new Set([0,Math.floor(n/2),Math.max(0,n-2)])].slice(0,3);c.samp=ix.map(i=>c.pv[i]);
     box.insertAdjacentHTML('afterbegin',`<div class="samp" id="samp">${c.samp.map((t,i)=>`<button data-i="${i}"><i><b></b></i><span>${esc(t.name)}</span></button>`).join('')}</div>`)}
