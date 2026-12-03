@@ -282,6 +282,29 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 .samp span{display:block;font-size:11.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(min-width:760px){.shelf{--w:220px;--m:-72px}.stage{height:360px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+
+#storeWrap{position:relative;margin:4px 14px 0;border-radius:22px;overflow:hidden;height:min(62vh,600px);min-height:340px;transition:height .55s cubic-bezier(.2,.8,.2,1),min-height .55s;box-shadow:0 18px 40px var(--shadow);background:radial-gradient(120% 90% at 50% 40%,rgba(255,240,215,.35),transparent 70%)}
+#store{position:absolute;inset:0;touch-action:none}#store canvas{display:block;outline:none;cursor:grab}
+#storeLabels{position:absolute;inset:0;pointer-events:none;z-index:2}
+#storeLabels .rlabel{border:1px solid var(--gline);font:inherit;font-size:12px;cursor:pointer}
+#storeLoad{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px;text-align:center;padding:24px}
+#storeBack{position:absolute;left:10px;top:10px;z-index:3;display:none}
+#v-swipe[data-dig=bin] #storeWrap{height:150px;min-height:150px}
+#v-swipe[data-dig=bin] #storeBack{display:inline-flex}
+#v-swipe[data-dig=store] #crate,#v-swipe[data-dig=store] .sbtns,#v-swipe[data-dig=store] #sinfo,#v-swipe[data-dig=store] .swhint,#v-swipe[data-dig=bin] .storehint{display:none}
+
+/* desktop home: just the room, no interface on top */
+@media(min-width:900px){
+#v-shelf{position:relative;--rh:calc(100dvh - 70px - var(--sb,0px))}
+#v-shelf>.top{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;z-index:6;padding:0}
+#v-shelf>.top h1,#homeBtn,#refreshBtn{display:none}
+#v-shelf #room{height:var(--rh);min-height:0}
+#v-shelf #views,#v-shelf>.hint,#cubChips{display:none}
+#v-shelf .deckbar{position:absolute;left:12px;right:12px;top:calc(var(--rh) - 88px);z-index:6;margin:0;transition:opacity .3s,transform .3s}
+#v-shelf .deckbar.off{opacity:0;transform:translateY(12px);pointer-events:none}
+}
+#doorFade{position:fixed;inset:0;z-index:80;pointer-events:none;opacity:0;background:radial-gradient(60% 50% at 50% 55%,#fff3d6,#f2c58a 60%,#b07a4a);transition:opacity .45s}
+#doorFade.on{opacity:1}
 </style>
 </head>
 <body>
@@ -320,10 +343,12 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 <section class="view" id="v-swipe">
   <div class="top"><h1>Digging</h1></div>
   <div class="chips" id="swipeChips"></div>
+  <div id="storeWrap"><div id="store"><div id="storeLabels"></div><div id="storeLoad">De platenzaak gaat open…</div></div><button class="pill" id="storeBack">← Winkel</button></div>
+  <p class="pad mute small storehint" style="text-align:center;margin:10px 0 0">Tik op een schap of bak om te gaan graven. Elke plaat speelt 3 stukjes van 20 seconden.</p>
   <div id="crate"><div class="c3d" id="crateCards"><div id="crateStack" style="display:contents"></div><div class="cside l"></div><div class="cside r"></div><div class="cfront"><small>NIEUW BINNEN</small></div></div><button class="btn" id="soundBtn" style="display:none">▶ Geluid aan</button></div>
   <div class="sbtns"><button class="nx" id="noBtn" aria-label="Terug in de bak">✕</button><button id="infoBtn" aria-label="Meer info" style="font-size:18px">i</button><button class="lk" id="yesBtn" aria-label="Op wantlist">♥</button></div>
   <div id="sinfo"></div>
-  <p class="pad mute small" style="text-align:center;margin:0">Swipe naar rechts om 'm op je Discogs-wantlist te zetten, naar links gaat hij terug de bak in.</p>
+  <p class="pad mute small swhint" style="text-align:center;margin:0">Swipe naar rechts om 'm op je Discogs-wantlist te zetten, naar links gaat hij terug de bak in.</p>
 </section>
 
 <!-- SCAN -->
@@ -461,7 +486,7 @@ function buildRoom(){
   R().setData({cubs,ledge});
 }
 window.addEventListener('roomready',()=>{paintTime();
-  R().on={ttzoom:()=>markView('deck'),cub:k=>{markView('');openCub(k)},knob:()=>S.deck?togglePlay():toast('Kies eerst een plaat uit een vak'),tt:()=>S.deck?togglePlay():toast('Tik op een vak en kies een plaat'),
+  R().on={dig:()=>enterStore(),ttzoom:()=>markView('deck'),cub:k=>{markView('');openCub(k)},knob:()=>S.deck?togglePlay():toast('Kies eerst een plaat uit een vak'),tt:()=>S.deck?togglePlay():toast('Tik op een vak en kies een plaat'),
     ledge:i=>{if(i===0&&S.deck)openRelease(S.deck);else{const r=R().ledgeRec(i);const m=r&&S.coll.find(x=>x.title===r.title&&x.artist===r.artist);if(m)openRelease(m)}}};
   buildRoom();if(S.deck)R().putOnDeck(roomRec(S.deck),-1)});
 setTimeout(()=>{const l=$('#roomLoad');if(l&&!R())l.innerHTML='3D-kamer laden lukt niet. Open de app via de online link (niet als los bestand).'},9000);
@@ -480,7 +505,7 @@ function markView(v){$$('#views button').forEach(b=>b.classList.toggle('on',b.da
 $('#views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!R())return;const v=b.dataset.v;if(v==='home')R().home();if(v==='deck')R().zoomDeck();if(v==='wide')R().wide();markView(v)});
 
 /* ================= deck (turntable) ================= */
-function paintDeck(){const r=S.deck;const on=!!r&&!S.deckPaused;
+function paintDeck(){const r=S.deck;const on=!!r&&!S.deckPaused;$('#deckbar').classList.toggle('off',!r);
   R()?.setPlaying(on);
   $('#deckCv').innerHTML=r?cvHTML(r):'<div class="ph empty-cv"></div>';
   const t=P.queue[P.idx];
@@ -735,26 +760,46 @@ $('#three').addEventListener('click',e=>{const b=e.target.closest('.pick');if(b)
 /* ================= discover: crate digging POV ================= */
 S.sdeck=[];S.seen=new Set(store.get('seen',[]));S.swStyle='';
 function tasteStyles(){const cnt={};S.coll.forEach(r=>r.styles.forEach(s=>cnt[s]=(cnt[s]||0)+1));return Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,12)}
+
+/* ================= record store (Digging) ================= */
+S.dig='store';S.binK=null;
+const ST=()=>window.Store;let storeLoading=false;
+function storeSlots(){const ts=tasteStyles().map(([s])=>s);for(const e of ['House','Disco','Soul','Jazz','Techno','Downtempo','Funk','Hip Hop']){if(ts.length>=6)break;if(!ts.includes(e))ts.push(e)}
+  return ts.slice(0,6).map(g=>({genre:g,recs:S.coll.filter(r=>(r.styles||[]).includes(g)||(r.genres||[]).includes(g)).slice(0,8).map(roomRec)}))}
+function feedStore(){if(!ST())return;S.storeSlots=storeSlots();ST().setData(S.storeSlots)}
+function ensureStore(){if(ST()){return}if(storeLoading)return;storeLoading=true;
+  import('./store.js?v=20261203f').catch(()=>{const l=$('#storeLoad');if(l)l.textContent='De winkel laden lukt niet. Kies hierboven een genre.'})}
+function enterStore(){const f=$('#doorFade');f.classList.add('on');
+  setTimeout(()=>{S.dig='store';showView('swipe');setTimeout(()=>{f.classList.remove('on');R()&&R().closeDoor&&R().closeDoor()},350)},420)}
+window.addEventListener('storeready',()=>{feedStore();ST().on.pick=k=>openBin(k)});
+function setDig(mode){$('#v-swipe').dataset.dig=mode;S.dig=mode;
+  if(mode==='store'){if(P.rec&&S.sdeck.includes(P.rec))P.a.pause();ST()&&ST().overview()}}
+function openBin(k){const sl=S.storeSlots&&S.storeSlots[k];if(!sl)return;S.binK=k;S.swStyle=sl.genre;renderSwipeChips();
+  S.sdeck=[];$$('#crate .rcard').forEach(x=>x.remove());setDig('bin');ST()&&ST().focus(k);fillDeck()}
+$('#storeBack').onclick=()=>setDig('store');
 function renderSwipeChips(){$('#swipeChips').innerHTML=`<button class="pill ${!S.swStyle?'on':''}" data-s="">Mix van mijn smaak</button>`+tasteStyles().map(([s])=>`<button class="pill ${S.swStyle===s?'on':''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}
-$('#swipeChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.swStyle=b.dataset.s;renderSwipeChips();S.sdeck=[];$$('#crate .rcard').forEach(x=>x.remove());fillDeck()});
+$('#swipeChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=(S.storeSlots||[]).findIndex(x=>x.genre===b.dataset.s);
+  if(k>=0)return openBin(k);S.binK=4;S.swStyle=b.dataset.s;renderSwipeChips();S.sdeck=[];$$('#crate .rcard').forEach(x=>x.remove());setDig('bin');ST()&&ST().focus(4);fillDeck()});
 // background sleeves standing in the crate
 function crateBack(){const box=$('#crateStack');const tones=['#2a2724','#e9e3d6','#46403a','#8b7d6b','#1d1d1f','#cfc4b0','#5b4a3c','#efe9df','#3a3d3a'];
   box.innerHTML=Array.from({length:11},(_,i)=>`<i class="bk" style="--i:${i};background:${tones[(i*5+3)%tones.length]}"></i>`).join('')}
-let filling=false;
-async function fillDeck(){if(filling||S.sdeck.length>=4)return;filling=true;
+let filling=false,fillingStyle=null,fillGen=0;
+async function fillDeck(){if(S.sdeck.length>=4||(filling&&fillingStyle===S.swStyle))return;filling=true;fillingStyle=S.swStyle;const my=++fillGen;
   if(!S.sdeck.length)$('#sinfo').innerHTML='<div class="load">Bakken doorzoeken naar platen die bij je passen…</div>';
   try{const ts=tasteStyles();if(!ts.length&&!S.swStyle)throw new Error('Synchroniseer eerst je collectie, dan weet ik wat je mooi vindt.');
     let tries=0;
     while(S.sdeck.length<6&&tries<4){tries++;
       const w=ts.reduce((a,[,n])=>a+n,0);let pick=S.swStyle;if(!pick){let x=Math.random()*w;for(const [s,n] of ts){x-=n;if(x<=0){pick=s;break}}pick=pick||ts[0][0]}
       const d=await dg(`/database/search?type=master&style=${encodeURIComponent(pick)}&per_page=40&page=${1+(Math.random()*4|0)}`);
+      if(my!==fillGen)return;
       shuffle((d.results||[]).filter(x=>x.master_id&&!S.ownedMasters.has(x.master_id)&&!S.seen.has(x.master_id)&&!S.sdeck.some(y=>y.master===x.master_id))).slice(0,4)
         .forEach(x=>{const [a,...t]=String(x.title).split(' - ');S.sdeck.push({master:x.master_id,id:0,title:t.join(' - ')||x.title,artist:clean(a),year:+x.year||0,genres:x.genre||[],styles:x.style||[],cover:x.cover_image,thumb:x.thumb,label:(x.label||[])[0]||'',catno:'',format:'',why:pick})});
     }
     if(!S.sdeck.length)throw new Error('Niks nieuws gevonden in deze stijl. Kies een andere.');
+    if(S.binK!=null&&ST())ST().updateSlot(S.binK,S.sdeck.slice(0,8).map(roomRec));
     renderCrate();
-  }catch(e){if(!S.sdeck.length)$('#sinfo').innerHTML=`<div class="empty">${esc(e.message)}</div>`}
-  filling=false}
+  }catch(e){if(my===fillGen&&!S.sdeck.length)$('#sinfo').innerHTML=`<div class="empty">${esc(e.message)}</div>`}
+  if(my===fillGen)filling=false}
 function cardEl(c){const el=document.createElement('div');el.className='rcard';el.dataset.m=c.master;
   el.innerHTML=`<div class="cv">${cvHTML(c,true)}</div><div class="stamp yes">WANT</div><div class="stamp no">SKIP</div>`;return el}
 // keep the crate in sync: [0] pulled up in front of you, [1] waiting right behind it
@@ -766,9 +811,10 @@ function renderCrate(){const box=$('#crateCards');const want=S.sdeck.slice(0,2);
   bindTop();paintInfo();
   if(S.sdeck[0])enrich(S.sdeck[0]).then(()=>{S.sdeck[1]&&enrich(S.sdeck[1])})}
 async function enrich(c){if(c.rich)return;c.rich=1;
+  const pvP=previews(c.artist,c.title).then(pv=>{c.pv=pv;if(S.sdeck[0]===c)paintInfo();return pv}).catch(()=>[]);
   try{const m=await dg('/masters/'+c.master);c.id=m.main_release;c.year=m.year||c.year;c.tracks=(m.tracklist||[]).filter(t=>t.type_!=='heading');c.coll=collabs(m,(m.artists||[]).map(a=>a.name));
     const aid=(m.artists||[])[0]?.id;if(aid){try{const a=await dg('/artists/'+aid);c.profile=stripDg(a.profile).split(/\n/)[0].slice(0,320)}catch(e){}}}catch(e){}
-  c.pv=await previews(c.artist,c.title);
+  c.pv=await pvP;
   if(S.sdeck[0]===c)paintInfo()}
 function paintInfo(){const c=S.sdeck[0];const box=$('#sinfo');if(!c){return}
   box.innerHTML=`<div class="why">Omdat je veel ${esc(c.why)} hebt</div><h2>${esc(c.title)}</h2><div class="by">${esc(c.artist)}${c.year?' · '+c.year:''}</div>
@@ -780,7 +826,7 @@ function paintInfo(){const c=S.sdeck[0];const box=$('#sinfo');if(!c){return}
   const el=$('#crateCards .rcard.cur');
   if(c.pv?.length){const n=c.pv.length,ix=[...new Set([0,Math.floor(n/2),Math.max(0,n-2)])].slice(0,3);c.samp=ix.map(i=>c.pv[i]);
     box.insertAdjacentHTML('afterbegin',`<div class="samp" id="samp">${c.samp.map((t,i)=>`<button data-i="${i}"><i><b></b></i><span>${esc(t.name)}</span></button>`).join('')}</div>`)}
-  if(c.pv?.length&&S.view==='swipe'&&S.soundOn){if(P.rec!==c){S.samp=c;playQueue(c,c.samp.map(t=>({url:t.url,name:t.name})),0)}paintSampler();
+  if(c.pv?.length&&S.view==='swipe'&&S.dig==='bin'&&S.soundOn){if(P.rec!==c){S.samp=c;playQueue(c,c.samp.map(t=>({url:t.url,name:t.name})),0)}paintSampler();
     if(el&&!el.querySelector('.eq'))el.insertAdjacentHTML('beforeend','<div class="eq"><i></i><i></i><i></i><i></i></div>')}
   $('#soundBtn').style.display=!S.soundOn&&c.pv?.length?'':'none'}
 $('#soundBtn').onclick=()=>{S.soundOn=true;paintInfo()};
@@ -793,7 +839,7 @@ function bindTop(){const el=$('#crateCards .rcard.cur');if(!el||el.dataset.bound
   const end=()=>{if(!dragging)return;dragging=false;el.classList.remove('drag');if(Math.abs(dx)>90)decide(dx>0);else{if(Math.abs(dx)<6)openSwipeInfo();el.style.setProperty('--dx','0px');el.style.setProperty('--dy','0px');el.style.setProperty('--dr','0deg');el.querySelectorAll('.stamp').forEach(s=>s.style.opacity=0)}};
   el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)}
 let deciding=false;
-async function decide(like){const c=S.sdeck[0];if(!c||deciding)return;deciding=true;const el=$('#crateCards .rcard.cur');
+async function decide(like){const c=S.sdeck[0];if(!c||deciding)return;deciding=true;if(S.binK!=null&&ST())ST().flip(S.binK);const el=$('#crateCards .rcard.cur');
   if(el){el.classList.remove('cur');el.classList.add('gone',like?'out-like':'out-skip');el.querySelector(like?'.yes':'.no').style.opacity=1;setTimeout(()=>el.remove(),750)}
   S.seen.add(c.master);store.set('seen',[...S.seen].slice(-800));
   if(P.rec===c)P.a.pause();
@@ -825,7 +871,8 @@ async function scanSearch(q,isCode){q=String(q||'').trim();if(!q)return;const bo
     let rs=d.results||[];if(!rs.length&&bc){const d2=await dg(`/database/search?per_page=15&q=${encodeURIComponent(q)}`);rs=(d2.results||[]).filter(x=>x.type==='release')}
     S.scanList=rs.map(x=>{const [a,...t]=String(x.title).split(' - ');return{id:x.id,master:x.master_id||0,title:t.join(' - ')||x.title,artist:clean(a),year:+x.year||0,genres:x.genre||[],styles:x.style||[],cover:x.cover_image,thumb:x.thumb,label:(x.label||[])[0]||'',catno:x.catno||'',format:(x.format||[]).slice(0,3).join(', '),country:x.country||''}});
     box.innerHTML=S.scanList.length?`<p class="mute small">${S.scanList.length} persingen gevonden. Kies jouw exemplaar:</p>`+S.scanList.map((r,i)=>`<button class="res" data-i="${i}"><div class="cv">${cvHTML(r)}</div><div><b>${esc(r.artist)} – ${esc(r.title)}</b><div class="mute small">${[r.year||'',r.country,r.label,r.catno,r.format].filter(Boolean).map(esc).join(' · ')}</div>${S.ownedIds.has(r.id)?'<span class="tag" style="background:var(--acc);color:#fff">In je kast</span>':''}</div></button>`).join(''):'<div class="empty">Niets gevonden. Probeer artiest + titel.</div>';
-    if(S.scanList.length===1)openRelease(S.scanList[0]);
+    if(bc&&S.scanList.length){const r=S.scanList[0];toast(`${r.artist} – ${r.title} gaat op de draaitafel`);putOnDeck(r)}
+    else if(S.scanList.length===1)openRelease(S.scanList[0]);
   }catch(e){box.innerHTML=`<div class="empty">${esc(e.message)}</div>`}}
 $('#scanGo').onclick=()=>scanSearch($('#scanQ').value);
 $('#scanQ').addEventListener('keydown',e=>{if(e.key==='Enter')scanSearch(e.target.value)});
@@ -873,7 +920,7 @@ $('#wGrid').addEventListener('click',e=>{const b=e.target.closest('.wcard');if(!
 function showView(v){S.view=v;$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   if(v==='shelf')requestAnimationFrame(layout);
   if(v==='spin'){renderSpinChips();if(!S.three)deal()}
-  if(v==='swipe'){renderSwipeChips();crateBack();if(!S.sdeck.length)fillDeck();else{renderCrate()}}
+  if(v==='swipe'){ensureStore();feedStore();renderSwipeChips();crateBack();setDig(S.dig||'store');if(S.dig==='bin'){if(!S.sdeck.length)fillDeck();else renderCrate()}}
   else if(P.rec&&S.sdeck.includes(P.rec))P.a.pause();
   if(v!=='scan'&&qr){qr.stop().catch(()=>{});qr=null;$('#reader').innerHTML='';$('#camBtn').textContent='Start camera'}
   if(v==='me')renderMe();
@@ -910,6 +957,7 @@ boot();
 }
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="room.js?v=20261203d"></script>
+<script type="module" src="room.js?v=20261203f"></script>
+<div id="doorFade"></div>
 </body>
 </html>
