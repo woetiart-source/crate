@@ -137,7 +137,7 @@ select.field{flex:0 0 auto;width:auto}
 .mini .bar i{display:block;height:100%;width:0;background:var(--acc2)}
 
 /* ---------- tabs ---------- */
-.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,1fr);padding:6px 4px calc(var(--sb) + 6px);background:rgba(43,50,42,.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:46}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(7,1fr);padding:6px 4px calc(var(--sb) + 6px);background:rgba(43,50,42,.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:46}
 .tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;justify-content:center;font-size:11px;color:#aab0a0}
 .tabs button.on{color:var(--ink)}
 .tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -316,10 +316,16 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 #v-spin .dig.first{margin-top:0;border-top:0;padding-top:4px}
 #v-spin .dig.lucky{margin-top:26px}
 #v-spin .dig.first .top h2{font-size:18px}
+#v-prefs h3{margin:0 0 4px;font-size:16px}
+.chips.wrap{flex-wrap:wrap;overflow:visible;padding:0;margin-top:10px}
+.pill.pf.more{background:#f2d23c;color:#2b2a28;border-color:transparent;font-weight:600}
+.pill.pf.less{opacity:.5;text-decoration:line-through}
+#v-prefs label{display:block;font-size:13px;color:var(--mute)}#v-prefs label .field{width:100%;margin-top:4px;box-sizing:border-box}
+.tabs button{font-size:10px;letter-spacing:-.1px}
 </style>
 <script>
 // always run the newest build: GitHub Pages caches index.html for ~10 minutes, so check a tiny version file
-(function(){var APPV='20261203k';function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(v){v=(v||'').trim();
+(function(){var APPV='20261203l';function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(v){v=(v||'').trim();
   if(v&&v!==APPV){var p=new URLSearchParams(location.search);if(p.get('v')===v)return;p.set('v',v);location.replace(location.pathname+'?'+p.toString()+location.hash)}}).catch(function(){})}
   chk();document.addEventListener('visibilitychange',function(){if(!document.hidden)chk()})})();
 </script>
@@ -389,6 +395,11 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 </section>
 
 <!-- PROFILE -->
+<section class="view" id="v-prefs">
+  <div class="top"><h1>Voorkeur</h1></div>
+  <div id="prefBody"></div>
+</section>
+
 <section class="view" id="v-me">
   <div class="top"><h1 id="meTitle">Profiel</h1></div>
   <div id="meBody"></div>
@@ -403,6 +414,7 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
   <button data-v="swipe"><svg viewBox="0 0 24 24"><path d="M4 12h16l-1.5 8h-13z"/><path d="M7 12V5.5h10V12M9.5 12V8h7v4"/></svg>Digging</button>
   <button data-v="want"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Wantlist</button>
   <button data-v="scan"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>Scan</button>
+  <button data-v="prefs"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Voorkeur</button>
   <button data-v="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profiel</button>
 </nav>
 
@@ -790,11 +802,11 @@ function tasteStyles(){const cnt={};S.coll.forEach(r=>r.styles.forEach(s=>cnt[s]
 /* ================= record store (Digging) ================= */
 S.dig='store';S.binK=null;
 const ST=()=>window.Store;let storeLoading=false;
-function storeSlots(){const ts=tasteStyles().map(([s])=>s);for(const e of ['House','Disco','Soul','Jazz','Techno','Downtempo','Funk','Hip Hop']){if(ts.length>=6)break;if(!ts.includes(e))ts.push(e)}
+function storeSlots(){const pf=prefs();const ts=[...pf.styles,...tasteStyles().map(([s])=>s).filter(s=>!pf.styles.includes(s)&&!pf.avoid.includes(s))];for(const e of ['House','Disco','Soul','Jazz','Techno','Downtempo','Funk','Hip Hop']){if(ts.length>=6)break;if(!ts.includes(e))ts.push(e)}
   return ts.slice(0,6).map(g=>({genre:g,recs:S.coll.filter(r=>(r.styles||[]).includes(g)||(r.genres||[]).includes(g)).slice(0,8).map(roomRec)}))}
 function feedStore(){if(!ST())return;S.storeSlots=storeSlots();ST().setData(S.storeSlots)}
 function ensureStore(){if(ST()){return}if(storeLoading)return;storeLoading=true;
-  import('./store.js?v=20261203k').catch(()=>{const l=$('#storeLoad');if(l)l.textContent='De winkel laden lukt niet. Kies hierboven een genre.'})}
+  import('./store.js?v=20261203l').catch(()=>{const l=$('#storeLoad');if(l)l.textContent='De winkel laden lukt niet. Kies hierboven een genre.'})}
 window.addEventListener('storeready',()=>{feedStore();ST().on.pick=k=>openBin(k)});
 function setDig(mode){$('#v-swipe').dataset.dig=mode;S.dig=mode;
   if(mode==='store'){if(P.rec&&S.sdeck.includes(P.rec))P.a.pause();ST()&&ST().overview()}}
@@ -811,13 +823,21 @@ let filling=false,fillingStyle=null,fillGen=0;
 async function fillDeck(){if(S.sdeck.length>=4||(filling&&fillingStyle===S.swStyle))return;filling=true;fillingStyle=S.swStyle;const my=++fillGen;
   if(!S.sdeck.length)$('#sinfo').innerHTML='<div class="load">Bakken doorzoeken naar platen die bij je passen…</div>';
   try{const ts=tasteStyles();if(!ts.length&&!S.swStyle)throw new Error('Synchroniseer eerst je collectie, dan weet ik wat je mooi vindt.');
-    let tries=0;
-    while(S.sdeck.length<6&&tries<4){tries++;
-      const w=ts.reduce((a,[,n])=>a+n,0);let pick=S.swStyle;if(!pick){let x=Math.random()*w;for(const [s,n] of ts){x-=n;if(x<=0){pick=s;break}}pick=pick||ts[0][0]}
-      const d=await dg(`/database/search?type=master&style=${encodeURIComponent(pick)}&per_page=40&page=${1+(Math.random()*4|0)}`);
+    let tries=0;const pf=prefs();
+    const tsw=ts.filter(([s])=>!pf.avoid.includes(s)).map(([s,n])=>[s,n]);const top=tsw.length?tsw[0][1]:4;
+    pf.styles.forEach(s=>{const e=tsw.find(x=>x[0]===s);if(e)e[1]=Math.max(e[1],top);else tsw.push([s,top])});
+    const add=(x,why,whyText)=>{const [a,...t]=String(x.title).split(' - ');S.sdeck.push({master:x.master_id,id:0,title:t.join(' - ')||x.title,artist:clean(a),year:+x.year||0,genres:x.genre||[],styles:x.style||[],cover:x.cover_image,thumb:x.thumb,label:(x.label||[])[0]||'',catno:'',format:'',why,whyText})};
+    const fresh=x=>x.master_id&&!S.ownedMasters.has(x.master_id)&&!S.seen.has(x.master_id)&&!S.sdeck.some(y=>y.master===x.master_id)&&yearOk(+x.year)&&!(x.style||[]).some(s=>pf.avoid.includes(s));
+    while(S.sdeck.length<6&&tries<7){tries++;
+      // now and then: something by one of your favourite artists
+      if(!S.swStyle&&pf.artists.length&&tries%3===1){const ar=pf.artists[Math.random()*pf.artists.length|0];
+        const d=await dg(`/database/search?type=master&artist=${encodeURIComponent(ar)}&per_page=50`);if(my!==fillGen)return;
+        shuffle((d.results||[]).filter(fresh)).slice(0,2).forEach(x=>add(x,ar,`Omdat je fan bent van ${ar}`));continue}
+      const w=tsw.reduce((a,[,n])=>a+n,0);let pick=S.swStyle;if(!pick){let x=Math.random()*w;for(const [s,n] of tsw){x-=n;if(x<=0){pick=s;break}}pick=pick||(tsw[0]||ts[0])[0]}
+      const y=tries<6?prefYear():0;
+      const d=await dg(`/database/search?type=master&style=${encodeURIComponent(pick)}${y?'&year='+y:''}&per_page=40&page=${y?1:1+(Math.random()*4|0)}`);
       if(my!==fillGen)return;
-      shuffle((d.results||[]).filter(x=>x.master_id&&!S.ownedMasters.has(x.master_id)&&!S.seen.has(x.master_id)&&!S.sdeck.some(y=>y.master===x.master_id))).slice(0,4)
-        .forEach(x=>{const [a,...t]=String(x.title).split(' - ');S.sdeck.push({master:x.master_id,id:0,title:t.join(' - ')||x.title,artist:clean(a),year:+x.year||0,genres:x.genre||[],styles:x.style||[],cover:x.cover_image,thumb:x.thumb,label:(x.label||[])[0]||'',catno:'',format:'',why:pick})});
+      shuffle((d.results||[]).filter(fresh)).slice(0,4).forEach(x=>add(x,pick,y?`${pick} uit ${Math.floor(y/10)*10}s, zoals je wilde`:''));
     }
     if(!S.sdeck.length)throw new Error('Niks nieuws gevonden in deze stijl. Kies een andere.');
     if(S.binK!=null&&ST())ST().updateSlot(S.binK,S.sdeck.slice(0,8).map(roomRec));
@@ -841,7 +861,7 @@ async function enrich(c){if(c.rich)return;c.rich=1;
   c.pv=await pvP;
   if(S.sdeck[0]===c)paintInfo()}
 function paintInfo(){const c=S.sdeck[0];const box=$('#sinfo');if(!c){return}
-  box.innerHTML=`<div class="why">Omdat je veel ${esc(c.why)} hebt</div><h2>${esc(c.title)}</h2><div class="by">${esc(c.artist)}${c.year?' · '+c.year:''}</div>
+  box.innerHTML=`<div class="why">${esc(c.whyText||'Omdat je veel '+c.why+' hebt')}</div><h2>${esc(c.title)}</h2><div class="by">${esc(c.artist)}${c.year?' · '+c.year:''}</div>
   <div class="tags">${tagsOf(c).slice(0,6).map(g=>`<span class="tag">${esc(g)}</span>`).join('')}</div>
   ${c.profile?`<p class="small" style="margin:10px 0 0">${esc(c.profile)}${c.profile.length>=320?'…':''}</p>`:''}
   ${c.coll?.length?`<p class="small" style="margin:8px 0 0"><b>Met:</b> ${c.coll.slice(0,6).map(([n])=>esc(n)).join(', ')}</p>`:''}
@@ -882,7 +902,7 @@ let scan=null;
 function validCode(c){if(/^\d{6,7}$/.test(c))return true;if(!/^(\d{8}|\d{12,13})$/.test(c))return false;const d=c.split('').map(Number),k=d.pop();let t=0;d.reverse().forEach((x,i)=>t+=x*(i%2?1:3));return (10-t%10)%10===k}
 async function getDetector(){const F=['ean_13','ean_8','upc_a','upc_e'];
   if('BarcodeDetector' in window){try{const sup=await BarcodeDetector.getSupportedFormats();if(sup.includes('ean_13'))return new BarcodeDetector({formats:F})}catch(e){}}
-  const m=await import('./scanlib.js?v=20261203k');return new m.BarcodeDetector({formats:F})}
+  const m=await import('./scanlib.js?v=20261203l');return new m.BarcodeDetector({formats:F})}
 function stopScan(){if(!scan)return;clearTimeout(scan.t);scan.stream.getTracks().forEach(t=>t.stop());scan=null;$('#reader').innerHTML='';$('#reader').classList.remove('on');$('#camBtn').textContent='Start camera'}
 async function startScan(){const b=$('#camBtn'),box=$('#reader');b.disabled=true;b.textContent='Camera starten…';
   try{const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}});
@@ -955,6 +975,36 @@ $('#wGrid').addEventListener('click',e=>{const b=e.target.closest('.wcard');if(!
 /* ================= views ================= */
 
 /* Kamer fills exactly the space between its top and the tab bar (iPhone safe areas included) */
+
+/* ================= preferences (Voorkeur tab) ================= */
+function prefs(){const p=store.get('prefs',{})||{};return{decades:p.decades||[],yFrom:p.yFrom||'',yTo:p.yTo||'',artists:p.artists||[],styles:p.styles||[],avoid:p.avoid||[]}}
+function savePrefs(p){store.set('prefs',p);S.sdeck=[];$$('#crate .rcard').forEach(x=>x.remove());if(ST())feedStore()}
+function yearOk(y){const p=prefs();if(!y)return true;if(p.yFrom&&y<+p.yFrom)return false;if(p.yTo&&y>+p.yTo)return false;if(p.decades.length&&!p.decades.includes(Math.floor(y/10)*10))return false;return true}
+function prefYear(){const p=prefs();let ys=[];p.decades.forEach(d=>{for(let y=d;y<d+10;y++)ys.push(y)});
+  if(!ys.length&&(p.yFrom||p.yTo)){for(let y=+p.yFrom||1950;y<=(+p.yTo||new Date().getFullYear());y++)ys.push(y)}
+  ys=ys.filter(y=>(!p.yFrom||y>=+p.yFrom)&&(!p.yTo||y<=+p.yTo)&&y<=new Date().getFullYear());return ys.length?ys[Math.random()*ys.length|0]:0}
+const DECS=[1950,1960,1970,1980,1990,2000,2010,2020];
+function renderPrefs(){const p=prefs();const box=$('#prefBody');
+  const artists=[...new Set(S.coll.map(r=>clean(r.artist)))].sort((a,b)=>a.localeCompare(b));
+  const styles=[...new Set([...p.styles,...p.avoid,...tasteStyles().map(([s])=>s),...genreCounts(S.coll).map(([g])=>g),'House','Techno','Trance','Disco','Soul','Jazz','Funk','Hip Hop','Downtempo','Ambient','Synth-pop','Indie Rock','Drum n Bass','UK Garage','Electro','Afrobeat','Bossa Nova','Reggae','Dub'])].slice(0,40);
+  box.innerHTML=`
+  <div class="card2"><h3>Tijdperk</h3><p class="mute small">Kies de decennia waar je in wilt graven. Niks gekozen betekent alles.</p>
+    <div class="chips wrap" id="pfDec">${DECS.map(d=>`<button class="pill ${p.decades.includes(d)?'on':''}" data-d="${d}">${String(d).slice(2)}s</button>`).join('')}</div>
+    <div class="row" style="gap:10px;margin-top:12px"><label style="flex:1">Van jaar<input class="field" id="pfFrom" inputmode="numeric" placeholder="bijv. 1975" value="${esc(p.yFrom)}"></label><label style="flex:1">Tot jaar<input class="field" id="pfTo" inputmode="numeric" placeholder="bijv. 2005" value="${esc(p.yTo)}"></label></div></div>
+  <div class="card2"><h3>Favoriete artiesten</h3><p class="mute small">Digging stopt geregeld een plaat van deze artiesten in de bak die je nog niet hebt.</p>
+    <div class="row" style="gap:8px"><input class="field" id="pfArtist" list="pfArtists" placeholder="Artiest toevoegen" style="flex:1" autocomplete="off"><button class="btn" id="pfAdd">+</button></div>
+    <datalist id="pfArtists">${artists.map(a=>`<option value="${esc(a)}">`).join('')}</datalist>
+    <div class="chips wrap" id="pfArts" style="margin-top:10px">${p.artists.length?p.artists.map(a=>`<button class="pill on" data-a="${esc(a)}">${esc(a)} <span class="n">✕</span></button>`).join(''):'<span class="mute small">Nog geen artiesten.</span>'}</div></div>
+  <div class="card2"><h3>Stijlen</h3><p class="mute small">Tik één keer voor <b>meer hiervan</b>, nog een keer voor <b>liever niet</b>.</p>
+    <div class="chips wrap" id="pfSty">${styles.map(st=>{const m=p.styles.includes(st)?'more':p.avoid.includes(st)?'less':'';return `<button class="pill pf ${m}" data-s="${esc(st)}">${m==='more'?'♥ ':m==='less'?'✕ ':''}${esc(st)}</button>`}).join('')}</div></div>
+  <p class="pad mute small" style="text-align:center">Digging en de platenzaak gebruiken deze voorkeuren meteen.</p>`;
+  $('#pfDec').onclick=e=>{const b=e.target.closest('button');if(!b)return;const q=prefs(),d=+b.dataset.d;q.decades=q.decades.includes(d)?q.decades.filter(x=>x!==d):[...q.decades,d].sort();savePrefs(q);renderPrefs()};
+  const yr=(id,k)=>$(id).onchange=e=>{const q=prefs(),v=e.target.value.replace(/\D/g,'').slice(0,4);q[k]=v.length===4?v:'';savePrefs(q);e.target.value=q[k]};yr('#pfFrom','yFrom');yr('#pfTo','yTo');
+  const addA=()=>{const v=$('#pfArtist').value.trim();if(!v)return;const q=prefs();if(!q.artists.some(a=>a.toLowerCase()===v.toLowerCase()))q.artists.push(v);savePrefs(q);renderPrefs()};
+  $('#pfAdd').onclick=addA;$('#pfArtist').onkeydown=e=>{if(e.key==='Enter')addA()};
+  $('#pfArts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const q=prefs();q.artists=q.artists.filter(a=>a!==b.dataset.a);savePrefs(q);renderPrefs()};
+  $('#pfSty').onclick=e=>{const b=e.target.closest('button');if(!b)return;const q=prefs(),st=b.dataset.s;
+    if(q.styles.includes(st)){q.styles=q.styles.filter(x=>x!==st);q.avoid.push(st)}else if(q.avoid.includes(st)){q.avoid=q.avoid.filter(x=>x!==st)}else q.styles.push(st);savePrefs(q);renderPrefs()}}
 function fitRoom(){const v=$('#v-shelf'),room=$('#room'),tabs=$('#tabs');if(!v||!room||!tabs||S.view!=='shelf')return;
   const top=room.getBoundingClientRect().top+scrollY,bar=tabs.getBoundingClientRect().top+scrollY;const h=Math.max(320,Math.round(bar-top));
   v.style.setProperty('--rh',h+'px')}
@@ -968,6 +1018,7 @@ function showView(v){S.view=v;$$('.view').forEach(x=>x.classList.toggle('on',x.i
   if(v!=='scan')stopScan();else{S.lastCode='';if(!scan&&store.get('camok',0))startScan()}
   if(v==='me')renderMe();
   if(v==='want')renderWant();
+  if(v==='prefs')renderPrefs();
   syncUI();scrollTo(0,0);if(location.hash!=='#'+v)history.replaceState(null,'',location.pathname+location.search+'#'+v)}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showView(b.dataset.v)});
 
@@ -1000,6 +1051,6 @@ boot();
 }
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="room.js?v=20261203k"></script>
+<script type="module" src="room.js?v=20261203l"></script>
 </body>
 </html>

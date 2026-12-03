@@ -56,7 +56,8 @@ ctl.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 ctl.update();
 let view = 'home';
 
-const composer = new EffectComposer(renderer);
+// multisampled buffers: post-processing otherwise drops the canvas antialiasing (jaggy edges on phones)
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: renderer.capabilities.isWebGL2 ? 4 : 0, type: THREE.HalfFloatType }));
 composer.addPass(new RenderPass(scene, cam));
 const bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0.26, 0.5, 0.94); composer.addPass(bloom);
 composer.addPass(new OutputPass());
@@ -135,7 +136,7 @@ const anchors = cubs.map(c => new THREE.Vector3(KX + c.cx, c.fy + 0.12, KZ + KD 
 /* ================= load the baked room ================= */
 const named = {}; const sways = []; const tinted = []; let woofers = [], lampMat = null, flame = null, ledMat = null;
 const lmTex = {};
-function loadLM(k) { return new Promise(res => new THREE.TextureLoader().load(`lm_${k}.jpg?v=20261203k`, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 8; lmTex[k] = t; res(); }, undefined, () => res())); }
+function loadLM(k) { return new Promise(res => new THREE.TextureLoader().load(`lm_${k}.jpg?v=20261203l`, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 8; lmTex[k] = t; res(); }, undefined, () => res())); }
 // day + evening lightmaps, blended in the shader by the real time of day
 const NIGHT = { value: 0 };
 function addNight(m, lmN) {
@@ -145,7 +146,7 @@ function addNight(m, lmN) {
   m.customProgramCacheKey = () => 'night2';
 }
 const ready = Promise.all(['S', 'F', 'P', 'S_n', 'F_n', 'P_n'].map(loadLM)).then(() => new Promise((res, rej) => {
-  new GLTFLoader().load('room.glb?v=20261203k', g => res(g), e => { if (e.total && loadEl) loadEl.textContent = `Kamer laden… ${Math.round(e.loaded / e.total * 100)}%`; }, rej);
+  new GLTFLoader().load('room.glb?v=20261203l', g => res(g), e => { if (e.total && loadEl) loadEl.textContent = `Kamer laden… ${Math.round(e.loaded / e.total * 100)}%`; }, rej);
 })).then(gltf => {
   const root = gltf.scene; scene.add(root);
   root.traverse(o => {

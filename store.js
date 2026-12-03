@@ -48,7 +48,8 @@ ctl.minPolarAngle = THREE.MathUtils.degToRad(18); ctl.maxPolarAngle = THREE.Math
 ctl.minZoom = 0.8; ctl.maxZoom = 6; ctl.screenSpacePanning = true;
 ctl.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 let view = 'home';
-const composer = new EffectComposer(renderer);
+// multisampled buffers: post-processing otherwise drops the canvas antialiasing (jaggy edges on phones)
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: renderer.capabilities.isWebGL2 ? 4 : 0, type: THREE.HalfFloatType }));
 composer.addPass(new RenderPass(scene, cam));
 const bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0.3, 0.5, 0.92); composer.addPass(bloom);
 composer.addPass(new OutputPass());
