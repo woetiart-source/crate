@@ -135,7 +135,7 @@ const anchors = cubs.map(c => new THREE.Vector3(KX + c.cx, c.fy + 0.12, KZ + KD 
 /* ================= load the baked room ================= */
 const named = {}; const sways = []; const tinted = []; let woofers = [], lampMat = null, flame = null, ledMat = null;
 const lmTex = {};
-function loadLM(k) { return new Promise(res => new THREE.TextureLoader().load(`lm_${k}.jpg?v=20261203f`, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 8; lmTex[k] = t; res(); }, undefined, () => res())); }
+function loadLM(k) { return new Promise(res => new THREE.TextureLoader().load(`lm_${k}.jpg?v=20261203g`, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 8; lmTex[k] = t; res(); }, undefined, () => res())); }
 // day + evening lightmaps, blended in the shader by the real time of day
 const NIGHT = { value: 0 };
 function addNight(m, lmN) {
@@ -145,7 +145,7 @@ function addNight(m, lmN) {
   m.customProgramCacheKey = () => 'night2';
 }
 const ready = Promise.all(['S', 'F', 'P', 'S_n', 'F_n', 'P_n'].map(loadLM)).then(() => new Promise((res, rej) => {
-  new GLTFLoader().load('room.glb?v=20261203f', g => res(g), e => { if (e.total && loadEl) loadEl.textContent = `Kamer laden… ${Math.round(e.loaded / e.total * 100)}%`; }, rej);
+  new GLTFLoader().load('room.glb?v=20261203g', g => res(g), e => { if (e.total && loadEl) loadEl.textContent = `Kamer laden… ${Math.round(e.loaded / e.total * 100)}%`; }, rej);
 })).then(gltf => {
   const root = gltf.scene; scene.add(root);
   root.traverse(o => {
@@ -183,7 +183,7 @@ const ready = Promise.all(['S', 'F', 'P', 'S_n', 'F_n', 'P_n'].map(loadLM)).then
   if (named.Knob) { named.Knob.userData.act = 'knob'; clickables.push(named.Knob); }
   if (named.Lamp) { named.Lamp.userData.act = 'lamp'; clickables.push(named.Lamp); }
   if (named.SmallLamp) { named.SmallLamp.userData.act = 'lamp'; clickables.push(named.SmallLamp); }
-  buildLive(); buildWaves(); lightCandle(); setupDoor();
+  buildLive(); buildWaves(); lightCandle();
   loadEl && loadEl.remove();
 }).catch(e => { console.error(e); if (loadEl) loadEl.textContent = 'De 3D-kamer kon niet laden. Open de app via de online link.'; });
 
@@ -285,7 +285,6 @@ renderer.domElement.addEventListener('pointerup', e => {
   if (!down) return; const d = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null; if (d > 8) return;
   const u = pick(e); if (!u) return;
   if (u.act === 'lamp') { lamp.on = !lamp.on; lamp.bump = performance.now(); return; }
-  if (u.act === 'dig') { openDoor(); return; }
   if (u.act === 'tt') { if (view !== 'deck') { flyTo('deck'); api.on.ttzoom && api.on.ttzoom(); return; } }
   if (u.act === 'cub') popCubby(u.k);
   api.on[u.act] && api.on[u.act](u.act === 'cub' ? u.k : u.act === 'ledge' ? u.i : undefined);

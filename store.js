@@ -37,9 +37,9 @@ const Z0 = -4.0, UW = 3.0, UH = 2.8, CT = 0.12, CM = 0.06, CIN = (UW - 2 * CT - 
 const UNITS = [-3.9, -0.45, 3.0];
 const BINS = [[-3.6, 1.2], [0.0, 1.75], [3.5, 1.3]];
 const TH = 1.9, CD = 1.5, CH = 0.75, Y0 = TH + 0.06;
-const VIEWS = { home: { target: new THREE.Vector3(0.1, 3.3, 0.3), zoom: 1.02, dir: D } };
-UNITS.forEach((x, k) => { VIEWS[k] = { target: new THREE.Vector3(x, 3.1, Z0 + 0.6), zoom: 2.55, dir: new THREE.Vector3(0.22, 0.32, 1).normalize() }; });
-BINS.forEach(([x, z], k) => { VIEWS[3 + k] = { target: new THREE.Vector3(x, Y0 + 0.5, z), zoom: 3.3, dir: new THREE.Vector3(0.12, 0.95, 0.85).normalize() }; });
+const VIEWS = { home: { target: new THREE.Vector3(0.1, 3.85, 0.3), zoom: 1.06, dir: D } };
+UNITS.forEach((x, k) => { VIEWS[k] = { target: new THREE.Vector3(x, 3.6, Z0 + 0.6), zoom: 3.2, dir: new THREE.Vector3(0.22, 0.32, 1).normalize() }; });
+BINS.forEach(([x, z], k) => { VIEWS[3 + k] = { target: new THREE.Vector3(x, Y0 + 0.55, z), zoom: 4.4, dir: new THREE.Vector3(0.12, 0.95, 0.85).normalize() }; });
 cam.position.copy(VIEWS.home.target).addScaledVector(D, 40); cam.zoom = VIEWS.home.zoom;
 const ctl = new OrbitControls(cam, renderer.domElement);
 ctl.target.copy(VIEWS.home.target); ctl.enableDamping = true; ctl.dampingFactor = 0.09;
@@ -144,6 +144,7 @@ function signTex(text, chalk) {
 const recGeo = new THREE.BoxGeometry(1, 1, 1);
 function sleeveColor(i, recs) { const r = recs[i % Math.max(1, recs.length)]; return (r && r.avg) || SLEEVE[(i * 7 + 3) % SLEEVE.length]; }
 function buildSlot(k) {
+  seed = 5 + k * 1013;
   if (slotGroups[k]) { const old = slotGroups[k]; scene.remove(old); for (let i = clickables.length - 1; i >= 0; i--) if (clickables[i].parent === old) clickables.splice(i, 1); }
   const g = new THREE.Group(); g.userData.slot = k; slotGroups[k] = g; scene.add(g);
   const s = slots[k] || { genre: '', recs: [] }; const recs = s.recs || []; const add = m => { m.userData.slot = k; clickables.push(m); g.add(m); return m; };
@@ -177,8 +178,8 @@ function buildSlot(k) {
       for (let j = 0; j < 16; j++) {
         const front = j === 15;
         const fr = recs[side < 0 ? 0 : 1] || recs[0], fe = front && recs.length ? edgeMat(fr) : null; const mats = fe ? [fe, fe, fe, fe, coverMat(fr), fe] : L(sleeveColor(j + (side > 0 ? 7 : 0), recs));
-        const m = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.035), mats);
-        m.position.set(bx + side * 0.66, Y0 + 0.62, bz - CD / 2 + 0.2 + j * 0.075); m.rotation.x = -0.28 - (front ? 0.08 : (rnd() - 0.5) * 0.06);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.08, 0.03), mats);
+        m.position.set(bx + side * 0.66, Y0 + 0.64, bz - CD / 2 + 0.3 + j * 0.056); m.rotation.x = -0.26 - (front ? 0.06 : (rnd() - 0.5) * 0.03);
         m.userData.base = m.position.y; if (front) g.userData['front' + side] = m; add(m);
       }
     }
@@ -254,8 +255,9 @@ loop();
 /* ================= API ================= */
 const api = {
   ready, on: {},
-  setData(s) { slots = s.slice(0, 6); while (slots.length < 6) slots.push({ genre: '', recs: [] }); ready.then(buildLive); },
-  updateSlot(k, recs) { if (!slots[k]) return; slots[k].recs = recs; ready.then(() => buildSlot(k)); },
+  setData(s) { const nx = s.slice(0, 6); while (nx.length < 6) nx.push({ genre: '', recs: [] });
+    const key = JSON.stringify(nx.map(x => [x.genre, (x.recs || []).map(r => r && r.cover)])); if (key === api._key) return; api._key = key; slots = nx; ready.then(buildLive); },
+  updateSlot(k, recs) { if (!slots[k]) return; const key = JSON.stringify((recs || []).map(r => r && r.cover)); if (slots[k]._key === key) return; slots[k].recs = recs; slots[k]._key = key; ready.then(() => buildSlot(k)); },
   focus(k) { return flyTo(k, 850); },
   overview() { return flyTo('home', 800); },
   // the front record of a bin hops up when the next one is pulled
