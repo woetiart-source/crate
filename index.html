@@ -311,6 +311,12 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 #v-spin .dig.lucky{margin-top:26px}
 #v-spin .dig.first .top h2{font-size:18px}
 </style>
+<script>
+// always run the newest build: GitHub Pages caches index.html for ~10 minutes, so check a tiny version file
+(function(){var APPV='20261203h';function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(v){v=(v||'').trim();
+  if(v&&v!==APPV){var p=new URLSearchParams(location.search);if(p.get('v')===v)return;p.set('v',v);location.replace(location.pathname+'?'+p.toString()+location.hash)}}).catch(function(){})}
+  chk();document.addEventListener('visibilitychange',function(){if(!document.hidden)chk()})})();
+</script>
 </head>
 <body>
 <div id="app">
@@ -782,7 +788,7 @@ function storeSlots(){const ts=tasteStyles().map(([s])=>s);for(const e of ['Hous
   return ts.slice(0,6).map(g=>({genre:g,recs:S.coll.filter(r=>(r.styles||[]).includes(g)||(r.genres||[]).includes(g)).slice(0,8).map(roomRec)}))}
 function feedStore(){if(!ST())return;S.storeSlots=storeSlots();ST().setData(S.storeSlots)}
 function ensureStore(){if(ST()){return}if(storeLoading)return;storeLoading=true;
-  import('./store.js?v=20261203g').catch(()=>{const l=$('#storeLoad');if(l)l.textContent='De winkel laden lukt niet. Kies hierboven een genre.'})}
+  import('./store.js?v=20261203h').catch(()=>{const l=$('#storeLoad');if(l)l.textContent='De winkel laden lukt niet. Kies hierboven een genre.'})}
 window.addEventListener('storeready',()=>{feedStore();ST().on.pick=k=>openBin(k)});
 function setDig(mode){$('#v-swipe').dataset.dig=mode;S.dig=mode;
   if(mode==='store'){if(P.rec&&S.sdeck.includes(P.rec))P.a.pause();ST()&&ST().overview()}}
@@ -970,6 +976,6 @@ boot();
 }
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="room.js?v=20261203g"></script>
+<script type="module" src="room.js?v=20261203h"></script>
 </body>
 </html>
