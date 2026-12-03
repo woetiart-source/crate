@@ -595,7 +595,7 @@ function mkEl(cors){const a=new Audio();a.preload='auto';a.setAttribute('playsin
 // els 0,1: CORS + Web Audio (smooth fades, real levels); els 2,3: plain fallback if a host blocks CORS
 const X={ctx:null,an:null,buf:null,els:[mkEl(1),mkEl(1),mkEl(0),mkEl(0)],g:[],adv:false,noCors:false,volOK:true,tm:[]};
 (()=>{const a=X.els[2];a.volume=.5;X.volOK=Math.abs(a.volume-.5)<.01;a.volume=1})();
-const P={a:X.els[0],queue:[],idx:0,rec:null,cap:0,unlocked:false};
+const P={a:X.els[0],queue:[],idx:0,rec:null,cap:0,unlocked:false};window.__aud={P,X};
 function initGraph(){if(X.ctx||!AC)return;try{X.ctx=new AC();X.an=X.ctx.createAnalyser();X.an.fftSize=256;X.an.smoothingTimeConstant=.6;X.buf=new Uint8Array(X.an.frequencyBinCount);X.an.connect(X.ctx.destination);
   X.g=X.els.slice(0,2).map(a=>{const src=X.ctx.createMediaElementSource(a),g=X.ctx.createGain();src.connect(g);g.connect(X.an);return g})}catch(e){X.ctx=null;X.g=[]}}
 function vol(el,v,dur){const i=X.els.indexOf(el);
@@ -604,7 +604,7 @@ function vol(el,v,dur){const i=X.els.indexOf(el);
   X.tm[i]=setInterval(()=>{const p=Math.min(1,(performance.now()-t0)/(dur*1000));el.volume=Math.max(0,Math.min(1,v0+(v-v0)*p));if(p>=1)clearInterval(X.tm[i])},40)}
 // iPhone only allows sound after a tap: unlock every player on the very first touch
 function unlockAudio(){if(P.unlocked)return;P.unlocked=true;S.soundOn=true;initGraph();X.ctx&&X.ctx.resume().catch(()=>{});
-  X.els.forEach(a=>{if(!a.src||a.src===SILENT){a.src=SILENT;a.play().then(()=>a.pause()).catch(()=>{})}})}
+  X.els.forEach(a=>{if(!a.src||a.src===SILENT){a.src=SILENT;a.play().then(()=>{if(a.src===SILENT)a.pause()}).catch(()=>{})}})}
 ['pointerdown','touchend','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,{once:true,capture:true}));
 document.addEventListener('pointerdown',()=>{X.ctx&&X.ctx.state!=='running'&&X.ctx.resume().catch(()=>{})},{capture:true});
 // level for the speaker animation: {bass, hi} 0..1, or null when not measurable
@@ -640,6 +640,8 @@ onA('timeupdate',()=>{const a=P.a,end=P.cap||(isFinite(a.duration)&&a.duration)|
 onA('play',()=>{if(!X.adv&&!X.tape)vol(P.a,1,.15);syncUI()});
 onA('pause',()=>{X.els.forEach(a=>{if(a!==P.a&&!a.paused)a.pause()});syncUI()});
 // a host without CORS headers: switch to the plain players and retry the same track
+X.els.slice(0,2).forEach(a=>a.addEventListener('playing',()=>{if(a!==P.a||!X.ctx||X.noCors||a.src===SILENT)return;X.ctx.resume().catch(()=>{});
+  setTimeout(()=>{if(a===P.a&&!a.paused&&X.ctx.state!=='running'){X.noCors=true;const t=a.currentTime;playIdx(0);try{P.a.currentTime=t}catch(e){}}},700)}));
 X.els.slice(0,2).forEach(a=>a.addEventListener('error',()=>{if(a!==P.a||!a.src||a.src===SILENT||X.noCors)return;X.noCors=true;playIdx(0)}));
 $('#miniBtn').onclick=()=>{if(P.a.paused){if(P.a.src)P.a.play().catch(()=>{})}else P.a.pause()};
 function markPlaying(){const u=P.a.paused?'':P.a.src;$$('.pl[data-u]').forEach(b=>{const on=u&&b.dataset.u===u;b.classList.toggle('on',!!on);b.textContent=on?'❚❚':'▶'})}
@@ -908,6 +910,6 @@ boot();
 }
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="room.js?v=20261203b"></script>
+<script type="module" src="room.js?v=20261203c"></script>
 </body>
 </html>
