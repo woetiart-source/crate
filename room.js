@@ -18,7 +18,7 @@ const LM_INTENSITY = Math.PI / LM_SCALE;
 
 /* ================= renderer, camera, post ================= */
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.78;
@@ -74,7 +74,7 @@ function at(m, x, y, z, p = scene) { m.position.set(x, y, z); p.add(m); return m
 
 /* ================= covers (real photos via proxy when needed) ================= */
 const TLd = new THREE.TextureLoader(); TLd.setCrossOrigin('anonymous');
-const proxied = (u, w = 600) => `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=${w}&h=${w}&fit=cover&output=jpg&q=82`;
+const proxied = (u, w = 1000) => `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=${w}&h=${w}&fit=cover&output=jpg&q=82`;
 function loadTex(url, w) { return new Promise((res, rej) => TLd.load(url, res, undefined, () => TLd.load(proxied(url, w), res, undefined, rej))); }
 function fallbackCover(r) {
   return tex(canvas(256, 256, (g, w, h) => {
@@ -91,7 +91,7 @@ const coverCache = new Map();
 function coverMaterial(r) {
   const key = (r.cover || '') + '|' + r.title; if (coverCache.has(key)) return coverCache.get(key);
   const mat = L('#ffffff', { map: fallbackCover(r) });
-  if (r.cover) loadTex(r.cover, 600).then(tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; mat.map = tx; mat.needsUpdate = true; }).catch(() => {});
+  if (r.cover) loadTex(r.cover, 1000).then(tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = renderer.capabilities.getMaxAnisotropy(); mat.map = tx; mat.needsUpdate = true; }).catch(() => {});
   coverCache.set(key, mat); return mat;
 }
 const avgCache = new Map(); let avgActive = 0; const avgQueue = [];
@@ -117,7 +117,7 @@ const anchors = cubs.map(c => new THREE.Vector3(KX + c.cx, c.fy + 0.12, KZ + KD 
 /* ================= load the baked room ================= */
 const named = {}; const sways = []; const tinted = []; let woofers = [], lampMat = null, flame = null, ledMat = null;
 const lmTex = {};
-function loadLM(k) { return new Promise(res => new THREE.TextureLoader().load(`lm_${k}.jpg`, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 4; lmTex[k] = t; res(); }, undefined, () => res())); }
+function loadLM(k) { return new Promise(res => new THREE.TextureLoader().load(`lm_${k}.jpg`, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 8; lmTex[k] = t; res(); }, undefined, () => res())); }
 // day + evening lightmaps, blended in the shader by the real time of day
 const NIGHT = { value: 0 };
 function addNight(m, lmN) {
@@ -194,7 +194,7 @@ function buildLive() {
   // ledge slots right above the turntable (slot 0 = now playing)
   const LX = 1.79, wz = Z0 + 0.01;
   [5.55, 6.55, 7.5].forEach(y => [-0.6, 0.6].forEach(dx => {
-    const s = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.95, 0.025, 1, 0.006), [sleeveEdge]);
+    const s = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.95, 0.045, 2, 0.008), [sleeveEdge]);
     s.rotation.x = -0.07; at(s, LX + dx, y + 0.52, wz + 0.12); s.visible = false;
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 1.0), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.16, depthWrite: false }));
     at(sh, LX + dx + 0.03, y + 0.5, wz + 0.006); sh.visible = false; s.userData.shadow = sh;
@@ -213,7 +213,7 @@ function buildLive() {
 }
 const spineGeo = new RoundedBoxGeometry(0.026, 1.24, 1.22, 1, 0.008);
 const spineMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
-function leanRecord(mat) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.22, 1.22), [mat, mat, sleeveEdge, sleeveEdge, sleeveEdge, sleeveEdge]); return m; }
+function leanRecord(mat) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.22, 1.22), [mat, mat, sleeveEdge, sleeveEdge, sleeveEdge, sleeveEdge]); return m; }
 function fillCubby(k, info) {
   const g = cubGroups[k]; while (g.children.length) { const o = g.children.pop(); if (o.isInstancedMesh) o.dispose(); }
   g.userData.pop = 0; g.userData.inst = null;
@@ -237,7 +237,7 @@ function fillCubby(k, info) {
     m.userData = { act: 'cub', k }; clickables.push(m);
   });
   if (k === 2 && info.feat) {
-    const f = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 0.025), [sleeveEdge, sleeveEdge, sleeveEdge, sleeveEdge, coverMaterial(info.feat), sleeveEdge]);
+    const f = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 0.045), [sleeveEdge, sleeveEdge, sleeveEdge, sleeveEdge, coverMaterial(info.feat), sleeveEdge]);
     f.rotation.set(-0.1, 0.42, 0.05); at(f, c.cx + IN / 2 - 0.48, fy + 0.6, 0.18, g); f.userData = { act: 'cub', k }; clickables.push(f);
   }
 }
@@ -327,8 +327,9 @@ function loop() {
   if (recG) recG.rotation.y -= spinV * dt;
   if (named.ArmPivot) { const a = named.ArmPivot; a.rotation.y += (armTarget - a.rotation.y) * Math.min(1, dt * 3); }
   if (ledMat) ledMat.color.set(spinV > 0.3 ? '#ff3a1a' : '#4a0d06');
-  const beat = playing ? Math.pow(Math.max(0, Math.sin(t * Math.PI * 4)), 6) : 0;
-  woofers.forEach(w => { if (w.userData.z0 === undefined) w.userData.z0 = w.position.z; w.position.z = w.userData.z0 + beat * 0.05; w.scale.setScalar(1 + beat * 0.05); });
+  const kick = playing ? Math.pow(Math.max(0, Math.sin(t * Math.PI * 4.1)), 8) : 0, hat = playing ? Math.pow(Math.max(0, Math.sin(t * Math.PI * 8.2 + 1.2)), 10) * 0.35 : 0;
+  const beat = kick + hat;
+  woofers.forEach(w => { if (w.userData.z0 === undefined) w.userData.z0 = w.position.z; w.position.z = w.userData.z0 + beat * 0.08; w.scale.setScalar(1 + kick * 0.09); });
   lamp.cur += ((lamp.on ? 1 : 0) - lamp.cur) * Math.min(1, dt * 4);
   if (lampMat) { if (!lampMat.userData.c0) lampMat.userData.c0 = lampMat.color.clone(); lampMat.color.copy(lampMat.userData.c0).multiplyScalar(0.25 + 0.75 * lamp.cur + beat * 0.15); }
   if (lamp.bump && named.Lamp) { const p = Math.min(1, (now - lamp.bump) / 500); const s = 1 + Math.sin(p * Math.PI * 3) * (1 - p) * 0.12; named.Lamp.scale.set(s, 1 / s, s); if (p >= 1) lamp.bump = 0; }
@@ -378,7 +379,7 @@ const api = {
     flyTo('corner', 700);
     if (k >= 0) popCubby(k);
     if (recG.visible) { playing = false; armTarget = 0; await tween(380, p => { recG.position.y = TY + 0.057 + p * 0.6; recG.scale.setScalar(1 - p * 0.5); }); recG.visible = false; recG.position.y = TY + 0.057; recG.scale.setScalar(1); }
-    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(1.22, 1.22, 0.022), [sleeveEdge, sleeveEdge, sleeveEdge, sleeveEdge, mat, mat]); scene.add(sleeve);
+    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(1.22, 1.22, 0.045), [sleeveEdge, sleeveEdge, sleeveEdge, sleeveEdge, mat, mat]); scene.add(sleeve);
     const start = k >= 0 && anchors[k] ? anchors[k].clone().add(new THREE.Vector3(0, 0.7, 0.3)) : new THREE.Vector3(KX + 2.6, 1.2, KZ + 3);
     const H = new THREE.Vector3(KX - 0.15, KH + 2.0, KZ + 1.1), ctrl = start.clone().lerp(H, 0.5).add(new THREE.Vector3(0, 2, 0.6));
     sleeve.position.copy(start); sleeve.scale.setScalar(k >= 0 ? 0.6 : 0.3); const s0 = sleeve.scale.x;
