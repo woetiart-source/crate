@@ -18,7 +18,7 @@ const LM_INTENSITY = Math.PI / LM_SCALE;
 
 /* ================= renderer, camera, post ================= */
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.78;
@@ -136,7 +136,7 @@ const anchors = cubs.map(c => new THREE.Vector3(KX + c.cx, c.fy + 0.12, KZ + KD 
 /* ================= load the baked room ================= */
 const named = {}; const sways = []; const tinted = []; let woofers = [], lampMat = null, flame = null, ledMat = null;
 const lmTex = {};
-function loadLM(k) { return new Promise(res => new THREE.TextureLoader().load(`lm_${k}.jpg?v=20261203p`, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 8; lmTex[k] = t; res(); }, undefined, () => res())); }
+function loadLM(k) { return new Promise(res => new THREE.TextureLoader().load(`lm_${k}.jpg?v=20261203q`, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 8; lmTex[k] = t; res(); }, undefined, () => res())); }
 // day + evening lightmaps, blended in the shader by the real time of day
 const NIGHT = { value: 0 };
 function addNight(m, lmN) {
@@ -146,7 +146,7 @@ function addNight(m, lmN) {
   m.customProgramCacheKey = () => 'night2';
 }
 const ready = Promise.all(['S', 'F', 'P', 'S_n', 'F_n', 'P_n'].map(loadLM)).then(() => new Promise((res, rej) => {
-  new GLTFLoader().load('room.glb?v=20261203p', g => res(g), e => { if (e.total && loadEl) loadEl.textContent = `Kamer laden… ${Math.round(e.loaded / e.total * 100)}%`; }, rej);
+  new GLTFLoader().load('room.glb?v=20261203q', g => res(g), e => { if (e.total && loadEl) loadEl.textContent = `Kamer laden… ${Math.round(e.loaded / e.total * 100)}%`; }, rej);
 })).then(gltf => {
   const root = gltf.scene; scene.add(root);
   root.traverse(o => {
@@ -419,6 +419,15 @@ const tweens = []; const ease = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 *
 function tween(dur, fn, e = ease) { return new Promise(res => tweens.push({ t0: performance.now(), dur, fn, res, e })); }
 const lamp = { on: true, cur: 1 };
 let playing = false, armTarget = 0, spinV = 0, waveAmp = 0;
+
+/* adaptive sharpness: keep animations at full frame rate by trading a little resolution when the phone struggles */
+const MAXPR = Math.min(devicePixelRatio, 2); let curPR = MAXPR; const perf = { n: 0, t0: 0, cool: 0 };
+function adapt(now) {
+  if (!perf.t0) { perf.t0 = now; return; } perf.n++; const span = now - perf.t0; if (span < 1000) return;
+  const fps = perf.n * 1000 / span; perf.n = 0; perf.t0 = now; if (perf.cool > 0) { perf.cool--; return; }
+  let np = curPR; if (fps < 52 && curPR > 1.25) np = Math.max(1.25, curPR - 0.25); else if (fps > 58.5 && curPR < MAXPR) np = Math.min(MAXPR, curPR + 0.25);
+  if (np !== curPR) { curPR = np; renderer.setPixelRatio(curPR); composer.setPixelRatio(curPR); resize(); perf.cool = 2; }
+}
 const clock = new THREE.Clock(), mo = new THREE.Matrix4(), tmpM = new THREE.Matrix4();
 function loop() {
   requestAnimationFrame(loop);
@@ -453,7 +462,8 @@ function loop() {
   bloom.strength = 0.26 + 0.14 * nt; renderer.toneMappingExposure = 0.78 - 0.1 * nt;
   if (motes.geo) motes.pts.material.opacity = 0.55 * (1 - nt);
   const cb = 0.96 - 0.3 * nt; coverMats.forEach(m => m.color.setRGB(cb, cb * (1 - 0.04 * nt), cb * (1 - 0.1 * nt)));
-  if (!host.offsetParent) return;
+  if (!host.offsetParent) { perf.t0 = 0; return; }
+  adapt(now);
   ctl.update();
   ctl.target.x = THREE.MathUtils.clamp(ctl.target.x, -5, 5.5); ctl.target.y = THREE.MathUtils.clamp(ctl.target.y, 1, 7.5); ctl.target.z = THREE.MathUtils.clamp(ctl.target.z, -3, 3);
   composer.render(); placeLabels();
