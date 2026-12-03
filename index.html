@@ -300,7 +300,10 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 #v-shelf>.top .icon{width:40px;height:40px}
 #v-shelf>.hint{display:none}
 #v-shelf #room{height:var(--rh);min-height:0}
-#v-shelf #views,#v-shelf>.hint,#cubChips{display:none}
+#v-shelf>.hint,#cubChips,#homeBtn{display:none}
+#v-shelf #views{top:calc(env(safe-area-inset-top,0px) + 12px);left:14px;transform:none;z-index:6}
+#v-shelf #views button{min-height:36px;padding:0 13px}
+@media(min-width:700px){#v-shelf #views{left:50%;transform:translateX(-50%)}}
 #v-shelf .deckbar{position:absolute;left:12px;right:12px;top:calc(var(--rh) - 118px);max-width:520px;margin:0 auto!important;z-index:6;margin:0;transition:opacity .3s,transform .3s}
 #v-shelf .deckbar.off{opacity:0;transform:translateY(12px);pointer-events:none}
 
@@ -315,7 +318,7 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 <!-- KAMER -->
 <section class="view on" id="v-shelf">
   <div class="top"><h1 id="shelfTitle">Mijn kamer</h1><div class="row" style="gap:8px"><button class="icon" id="timeBtn" aria-label="Licht: automatisch"></button><button class="icon" id="homeBtn" aria-label="Terug naar de platenkast">⌂</button><button class="pill" id="refreshBtn" aria-label="Synchroniseer met Discogs">↻ Sync</button></div></div>
-  <div id="room"><div id="roomLabels"></div><div class="views" id="views"><button class="on" data-v="home">Platenkast</button><button data-v="deck">Draaitafel</button><button data-v="wide">Hele kamer</button></div><div id="roomLoad">Je kamer wordt geladen…</div></div>
+  <div id="room"><div id="roomLabels"></div><div class="views" id="views"><button data-v="wide">Kamer</button><button class="on" data-v="home">Platenkast</button><button data-v="deck">Draaitafel</button></div><div id="roomLoad">Je kamer wordt geladen…</div></div>
   <div class="deckbar" id="deckbar"><div class="cv" id="deckCv"><div class="ph empty-cv"></div></div><div class="tx" id="deckTx"><b>Niks op de draaitafel</b><span>Tik op een vak en kies een plaat</span></div><div class="row" style="gap:6px"><button class="round lt" id="deckNext" aria-label="Volgende track">⏭</button><button class="round" id="deckPlay" aria-label="Afspelen">▶</button></div></div>
   <p class="hint">Tik op de platenspeler om in te zoomen · tik op een vak om te graven · draai met één vinger, knijp om te zoomen</p>
 
