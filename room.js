@@ -18,7 +18,7 @@ const LM_INTENSITY = Math.PI / LM_SCALE;
 
 /* ================= renderer, camera, post ================= */
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, /iPhone|iPad|Android/.test(navigator.userAgent) ? 2.5 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.78;
@@ -57,14 +57,19 @@ ctl.update();
 let view = 'home';
 
 // multisampled buffers: post-processing otherwise drops the canvas antialiasing (jaggy edges on phones)
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: renderer.capabilities.isWebGL2 ? 4 : 0, type: THREE.HalfFloatType }));
-composer.addPass(new RenderPass(scene, cam));
-const bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0.26, 0.5, 0.94); composer.addPass(bloom);
-composer.addPass(new OutputPass());
+// phones: draw straight to the (natively antialiased) canvas. The bloom pipeline (float buffers, blur passes) is what costs frame rate there
+const LITE = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/.test(navigator.userAgent);
+let composer = null, bloom = null;
+if (!LITE) {
+  composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: renderer.capabilities.isWebGL2 ? 4 : 0, type: THREE.HalfFloatType }));
+  composer.addPass(new RenderPass(scene, cam));
+  bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0.26, 0.5, 0.94); composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+}
 const FR = 15;
 function resize() {
   const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
-  renderer.setSize(w, h, false); composer.setSize(w, h);
+  renderer.setSize(w, h, false); composer && composer.setSize(w, h);
   renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
   const a = w / h, fh = Math.max(FR, 16 / a);
   cam.left = -fh * a / 2; cam.right = fh * a / 2; cam.top = fh / 2; cam.bottom = -fh / 2; cam.updateProjectionMatrix();
@@ -136,7 +141,7 @@ const anchors = cubs.map(c => new THREE.Vector3(KX + c.cx, c.fy + 0.12, KZ + KD 
 /* ================= load the baked room ================= */
 const named = {}; const sways = []; const tinted = []; let woofers = [], lampMat = null, flame = null, ledMat = null;
 const lmTex = {};
-function loadLM(k) { return new Promise(res => new THREE.TextureLoader().load(`lm_${k}.jpg?v=20261203q`, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 8; lmTex[k] = t; res(); }, undefined, () => res())); }
+function loadLM(k) { return new Promise(res => new THREE.TextureLoader().load(`lm_${k}.jpg?v=20261203r`, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 8; lmTex[k] = t; res(); }, undefined, () => res())); }
 // day + evening lightmaps, blended in the shader by the real time of day
 const NIGHT = { value: 0 };
 function addNight(m, lmN) {
@@ -146,7 +151,7 @@ function addNight(m, lmN) {
   m.customProgramCacheKey = () => 'night2';
 }
 const ready = Promise.all(['S', 'F', 'P', 'S_n', 'F_n', 'P_n'].map(loadLM)).then(() => new Promise((res, rej) => {
-  new GLTFLoader().load('room.glb?v=20261203q', g => res(g), e => { if (e.total && loadEl) loadEl.textContent = `Kamer laden… ${Math.round(e.loaded / e.total * 100)}%`; }, rej);
+  new GLTFLoader().load('room.glb?v=20261203r', g => res(g), e => { if (e.total && loadEl) loadEl.textContent = `Kamer laden… ${Math.round(e.loaded / e.total * 100)}%`; }, rej);
 })).then(gltf => {
   const root = gltf.scene; scene.add(root);
   root.traverse(o => {
@@ -421,12 +426,12 @@ const lamp = { on: true, cur: 1 };
 let playing = false, armTarget = 0, spinV = 0, waveAmp = 0;
 
 /* adaptive sharpness: keep animations at full frame rate by trading a little resolution when the phone struggles */
-const MAXPR = Math.min(devicePixelRatio, 2); let curPR = MAXPR; const perf = { n: 0, t0: 0, cool: 0 };
+const MAXPR = Math.min(devicePixelRatio, LITE ? 2.5 : 2); let curPR = MAXPR; const perf = { n: 0, t0: 0, cool: 0 };
 function adapt(now) {
   if (!perf.t0) { perf.t0 = now; return; } perf.n++; const span = now - perf.t0; if (span < 1000) return;
   const fps = perf.n * 1000 / span; perf.n = 0; perf.t0 = now; if (perf.cool > 0) { perf.cool--; return; }
-  let np = curPR; if (fps < 52 && curPR > 1.25) np = Math.max(1.25, curPR - 0.25); else if (fps > 58.5 && curPR < MAXPR) np = Math.min(MAXPR, curPR + 0.25);
-  if (np !== curPR) { curPR = np; renderer.setPixelRatio(curPR); composer.setPixelRatio(curPR); resize(); perf.cool = 2; }
+  let np = curPR; if (fps < 48 && curPR > 1.5) np = Math.max(1.5, curPR - 0.25); else if (fps > 58.5 && curPR < MAXPR) np = Math.min(MAXPR, curPR + 0.25);
+  if (np !== curPR) { curPR = np; renderer.setPixelRatio(curPR); composer && composer.setPixelRatio(curPR); resize(); perf.cool = 2; }
 }
 const clock = new THREE.Clock(), mo = new THREE.Matrix4(), tmpM = new THREE.Matrix4();
 function loop() {
@@ -459,14 +464,14 @@ function loop() {
   tinted.forEach(m => m.color.lerpColors(m.userData.day, m.userData.night, nt)); paintBg(nt);
   hemi.intensity = 1.5 - 1.1 * nt; key.intensity = 1.4 * (1 - nt); lampPt.intensity = (10 + 8 * nt) * lamp.cur;
   if (halo) halo.material.opacity = (0.28 + 0.3 * nt) * lamp.cur + beat * 0.08;
-  bloom.strength = 0.26 + 0.14 * nt; renderer.toneMappingExposure = 0.78 - 0.1 * nt;
+ if (bloom) bloom.strength = 0.26 + 0.14 * nt; renderer.toneMappingExposure = 0.78 - 0.1 * nt;
   if (motes.geo) motes.pts.material.opacity = 0.55 * (1 - nt);
   const cb = 0.96 - 0.3 * nt; coverMats.forEach(m => m.color.setRGB(cb, cb * (1 - 0.04 * nt), cb * (1 - 0.1 * nt)));
   if (!host.offsetParent) { perf.t0 = 0; return; }
   adapt(now);
   ctl.update();
   ctl.target.x = THREE.MathUtils.clamp(ctl.target.x, -5, 5.5); ctl.target.y = THREE.MathUtils.clamp(ctl.target.y, 1, 7.5); ctl.target.z = THREE.MathUtils.clamp(ctl.target.z, -3, 3);
-  composer.render(); placeLabels();
+  composer ? composer.render() : renderer.render(scene, cam); placeLabels();
 }
 loop();
 

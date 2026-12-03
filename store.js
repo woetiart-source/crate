@@ -15,7 +15,7 @@ const LM_SCALE = 0.4, LM_INTENSITY = Math.PI / LM_SCALE;
 
 /* ================= renderer, camera, post ================= */
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, /iPhone|iPad|Android/.test(navigator.userAgent) ? 2.5 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.8;
 renderer.setClearColor(0x000000, 0); host.prepend(renderer.domElement);
@@ -49,14 +49,19 @@ ctl.minZoom = 0.8; ctl.maxZoom = 6; ctl.screenSpacePanning = true;
 ctl.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 let view = 'home';
 // multisampled buffers: post-processing otherwise drops the canvas antialiasing (jaggy edges on phones)
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: renderer.capabilities.isWebGL2 ? 4 : 0, type: THREE.HalfFloatType }));
-composer.addPass(new RenderPass(scene, cam));
-const bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0.3, 0.5, 0.92); composer.addPass(bloom);
-composer.addPass(new OutputPass());
+// phones: draw straight to the (natively antialiased) canvas. The bloom pipeline (float buffers, blur passes) is what costs frame rate there
+const LITE = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/.test(navigator.userAgent);
+let composer = null, bloom = null;
+if (!LITE) {
+  composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: renderer.capabilities.isWebGL2 ? 4 : 0, type: THREE.HalfFloatType }));
+  composer.addPass(new RenderPass(scene, cam));
+  bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0.3, 0.5, 0.92); composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+}
 const FR = 15;
 function resize() {
   const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
-  renderer.setSize(w, h, false); composer.setSize(w, h);
+  renderer.setSize(w, h, false); composer && composer.setSize(w, h);
   renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
   const a = w / h, fh = Math.max(FR, 15 / a);
   cam.left = -fh * a / 2; cam.right = fh * a / 2; cam.top = fh / 2; cam.bottom = -fh / 2; cam.updateProjectionMatrix();
@@ -239,12 +244,12 @@ NIGHT.value = nightTarget();
 /* ================= loop ================= */
 
 /* adaptive sharpness: keep animations at full frame rate by trading a little resolution when the phone struggles */
-const MAXPR = Math.min(devicePixelRatio, 2); let curPR = MAXPR; const perf = { n: 0, t0: 0, cool: 0 };
+const MAXPR = Math.min(devicePixelRatio, LITE ? 2.5 : 2); let curPR = MAXPR; const perf = { n: 0, t0: 0, cool: 0 };
 function adapt(now) {
   if (!perf.t0) { perf.t0 = now; return; } perf.n++; const span = now - perf.t0; if (span < 1000) return;
   const fps = perf.n * 1000 / span; perf.n = 0; perf.t0 = now; if (perf.cool > 0) { perf.cool--; return; }
-  let np = curPR; if (fps < 52 && curPR > 1.25) np = Math.max(1.25, curPR - 0.25); else if (fps > 58.5 && curPR < MAXPR) np = Math.min(MAXPR, curPR + 0.25);
-  if (np !== curPR) { curPR = np; renderer.setPixelRatio(curPR); composer.setPixelRatio(curPR); resize(); perf.cool = 2; }
+  let np = curPR; if (fps < 48 && curPR > 1.5) np = Math.max(1.5, curPR - 0.25); else if (fps > 58.5 && curPR < MAXPR) np = Math.min(MAXPR, curPR + 0.25);
+  if (np !== curPR) { curPR = np; renderer.setPixelRatio(curPR); composer && composer.setPixelRatio(curPR); resize(); perf.cool = 2; }
 }
 const clock = new THREE.Clock(); let pulse = null;
 function loop() {
@@ -254,12 +259,12 @@ function loop() {
   NIGHT.value += (nightTarget() - NIGHT.value) * Math.min(1, dt * 1.5); const nt = NIGHT.value;
   tinted.forEach(m => m.color.lerpColors(m.userData.day, m.userData.night, nt));
   hemi.intensity = 1.6 - 1.0 * nt; key.intensity = 1.2 * (1 - nt);
-  bloom.strength = 0.3 + 0.2 * nt; renderer.toneMappingExposure = 0.8 - 0.08 * nt;
+ if (bloom) bloom.strength = 0.3 + 0.2 * nt; renderer.toneMappingExposure = 0.8 - 0.08 * nt;
   if (pulse) { const p = (now - pulse.t0) / 700; const m = pulse.m; if (p >= 1) { m.position.y = m.userData.base; pulse = null; } else m.position.y = m.userData.base + Math.sin(p * Math.PI) * 0.35; }
   if (!host.offsetParent) { perf.t0 = 0; return; }
   adapt(now);
   if (now - (loop.bgT || 0) > 1000) { loop.bgT = now; const cs = getComputedStyle(document.documentElement); drawBackdrop(...['--g1', '--g2', '--g3'].map(v => cs.getPropertyValue(v).trim() || ['#f6e6c8', '#dcc19a', '#b38f66'][['--g1', '--g2', '--g3'].indexOf(v)])); }
-  ctl.update(); composer.render(); placeLabels();
+  ctl.update(); composer ? composer.render() : renderer.render(scene, cam); placeLabels();
 }
 loop();
 
