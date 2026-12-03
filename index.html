@@ -587,22 +587,49 @@ async function previews(artist,title){
   return prevCache[k]=tracks;
 }
 function matchPreview(tracks,name){const n=norm(name);return tracks.find(t=>norm(t.name)===n)||tracks.find(t=>{const m=norm(t.name);return m&&n&&(m.startsWith(n)||n.startsWith(m))})}
-const P={a:new Audio(),queue:[],idx:0,rec:null,cap:0,unlocked:false};
-P.a.preload='auto';P.a.setAttribute('playsinline','');
-// iPhone only allows sound after a tap: unlock the audio element on the very first touch
+// ---- audio: two players that crossfade, routed through Web Audio for fades + speaker levels ----
 const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
-function unlockAudio(){if(P.unlocked)return;P.unlocked=true;S.soundOn=true;if(!P.a.src){P.a.src=SILENT;P.a.play().then(()=>{P.a.pause()}).catch(()=>{})}}
+const AC=window.AudioContext||window.webkitAudioContext,XF=1.8;
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+function mkEl(cors){const a=new Audio();a.preload='auto';a.setAttribute('playsinline','');if(cors)a.crossOrigin='anonymous';return a}
+// els 0,1: CORS + Web Audio (smooth fades, real levels); els 2,3: plain fallback if a host blocks CORS
+const X={ctx:null,an:null,buf:null,els:[mkEl(1),mkEl(1),mkEl(0),mkEl(0)],g:[],adv:false,noCors:false,volOK:true,tm:[]};
+(()=>{const a=X.els[2];a.volume=.5;X.volOK=Math.abs(a.volume-.5)<.01;a.volume=1})();
+const P={a:X.els[0],queue:[],idx:0,rec:null,cap:0,unlocked:false};
+function initGraph(){if(X.ctx||!AC)return;try{X.ctx=new AC();X.an=X.ctx.createAnalyser();X.an.fftSize=256;X.an.smoothingTimeConstant=.6;X.buf=new Uint8Array(X.an.frequencyBinCount);X.an.connect(X.ctx.destination);
+  X.g=X.els.slice(0,2).map(a=>{const src=X.ctx.createMediaElementSource(a),g=X.ctx.createGain();src.connect(g);g.connect(X.an);return g})}catch(e){X.ctx=null;X.g=[]}}
+function vol(el,v,dur){const i=X.els.indexOf(el);
+  if(i<2&&X.g[i]){const g=X.g[i].gain,n=X.ctx.currentTime;g.cancelScheduledValues(n);g.setValueAtTime(g.value,n);g.linearRampToValueAtTime(v,n+Math.max(.01,dur));return}
+  clearInterval(X.tm[i]);if(!dur){el.volume=v;return}const v0=el.volume,t0=performance.now();
+  X.tm[i]=setInterval(()=>{const p=Math.min(1,(performance.now()-t0)/(dur*1000));el.volume=Math.max(0,Math.min(1,v0+(v-v0)*p));if(p>=1)clearInterval(X.tm[i])},40)}
+// iPhone only allows sound after a tap: unlock every player on the very first touch
+function unlockAudio(){if(P.unlocked)return;P.unlocked=true;S.soundOn=true;initGraph();X.ctx&&X.ctx.resume().catch(()=>{});
+  X.els.forEach(a=>{if(!a.src||a.src===SILENT){a.src=SILENT;a.play().then(()=>a.pause()).catch(()=>{})}})}
 ['pointerdown','touchend','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,{once:true,capture:true}));
+document.addEventListener('pointerdown',()=>{X.ctx&&X.ctx.state!=='running'&&X.ctx.resume().catch(()=>{})},{capture:true});
+// level for the speaker animation: {bass, hi} 0..1, or null when not measurable
+window.crateAudioLevel=()=>{if(!X.an||X.noCors||P.a.paused||X.els.indexOf(P.a)>1)return null;X.an.getByteFrequencyData(X.buf);
+  let b=0,h=0;for(let i=1;i<7;i++)b+=X.buf[i];for(let i=20;i<60;i++)h+=X.buf[i];return{bass:b/6/255,hi:h/40/255}};
 function playQueue(rec,queue,idx=0){P.rec=rec;P.queue=queue;P.idx=idx;playIdx()}
-function playIdx(){const t=P.queue[P.idx];if(!t)return;
-  P.cap=P.rec&&P.rec===S.samp?20:0;P.a.src=t.url;P.a.play().catch(()=>toast('Tik op ▶ om af te spelen'));
+function playIdx(fade=.4){const t=P.queue[P.idx];if(!t)return;X.adv=false;X.err=0;
+  P.cap=P.rec&&P.rec===S.samp?20:0;
+  const old=P.a,pair=X.noCors?[2,3]:[0,1],nx=X.els[old===X.els[pair[0]]?pair[1]:pair[0]];
+  const hard=X.noCors&&!X.volOK;
+  vol(nx,hard?1:0,0);nx.src=t.url;P.a=nx;nx.play().catch(()=>toast('Tik op ▶ om af te spelen'));
+  if(!hard)vol(nx,1,fade);
+  X.els.forEach(a=>{if(a===nx||a.paused)return;if(hard){a.pause();return}vol(a,0,fade);setTimeout(()=>{if(a!==P.a)a.pause()},fade*1000+60)});
   $('#miniCv').innerHTML=cvHTML(P.rec);$('#miniTx').innerHTML=`${esc(t.name)}<br><span>${esc(P.rec.artist)} · preview</span>`;syncUI()}
+function endQueue(fade){const a=P.a;if(fade&&!(X.noCors&&!X.volOK)){vol(a,0,fade);setTimeout(()=>{if(a===P.a){a.pause();vol(a,1,0)}S.armDown=false;syncUI()},fade*1000)}else{a.pause();S.armDown=false;syncUI()}}
 function syncUI(){if(P.a.src===SILENT)return;$('#miniBtn').textContent=P.a.paused?'▶':'❚❚';$('#mini').classList.toggle('on',!!P.a.src&&S.view!=='shelf');markPlaying();paintDeck()}
-P.a.addEventListener('ended',()=>{P.idx++;if(P.idx<P.queue.length)playIdx();else{S.armDown=false;syncUI()}});
-P.a.addEventListener('timeupdate',()=>{const dur=P.cap||P.a.duration||30;$('#miniBar').style.width=(Math.min(1,P.a.currentTime/dur)*100)+'%';
-  if(P.cap&&P.a.currentTime>=P.cap){P.idx++;if(P.idx<P.queue.length)playIdx();else{P.a.pause()}}
+const onA=(ev,fn)=>X.els.forEach(a=>a.addEventListener(ev,e=>{if(e.target===P.a)fn(e)}));
+onA('ended',()=>{if(X.adv)return;P.idx++;if(P.idx<P.queue.length)playIdx(.4);else endQueue(0)});
+onA('timeupdate',()=>{const a=P.a,end=P.cap||(isFinite(a.duration)&&a.duration)||30;$('#miniBar').style.width=(Math.min(1,a.currentTime/end)*100)+'%';
+  if(!X.adv&&a.currentTime>1&&a.currentTime>=end-XF){X.adv=true;P.idx++;if(P.idx<P.queue.length)playIdx(XF);else endQueue(XF)}
   if(S.samp&&P.rec===S.samp)paintSampler()});
-P.a.addEventListener('play',syncUI);P.a.addEventListener('pause',syncUI);
+onA('play',()=>{if(!X.adv)vol(P.a,1,.15);syncUI()});
+onA('pause',()=>{X.els.forEach(a=>{if(a!==P.a&&!a.paused)a.pause()});syncUI()});
+// a host without CORS headers: switch to the plain players and retry the same track
+X.els.slice(0,2).forEach(a=>a.addEventListener('error',()=>{if(a!==P.a||!a.src||a.src===SILENT||X.noCors)return;X.noCors=true;playIdx(0)}));
 $('#miniBtn').onclick=()=>{if(P.a.paused){if(P.a.src)P.a.play().catch(()=>{})}else P.a.pause()};
 function markPlaying(){const u=P.a.paused?'':P.a.src;$$('.pl[data-u]').forEach(b=>{const on=u&&b.dataset.u===u;b.classList.toggle('on',!!on);b.textContent=on?'❚❚':'▶'})}
 document.addEventListener('click',e=>{const b=e.target.closest('.pl[data-u]');if(!b)return;e.stopPropagation();

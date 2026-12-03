@@ -165,7 +165,7 @@ const ready = Promise.all(['S', 'F', 'P', 'S_n', 'F_n', 'P_n'].map(loadLM)).then
   if (named.Knob) { named.Knob.userData.act = 'knob'; clickables.push(named.Knob); }
   if (named.Lamp) { named.Lamp.userData.act = 'lamp'; clickables.push(named.Lamp); }
   if (named.SmallLamp) { named.SmallLamp.userData.act = 'lamp'; clickables.push(named.SmallLamp); }
-  buildLive();
+  buildLive(); buildWaves(); lightCandle();
   loadEl && loadEl.remove();
 }).catch(e => { console.error(e); if (loadEl) loadEl.textContent = 'De 3D-kamer kon niet laden. Open de app via de online link.'; });
 
@@ -312,11 +312,38 @@ function paintBg(nt) {
   const tod = nt > 0.5 ? 'night' : 'day'; if (document.documentElement.dataset.tod !== tod) document.documentElement.dataset.tod = tod;
   const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = '#' + _c[0].getHexString();
 }
+
+/* ================= speaker sound waves + candle ================= */
+const waves = [];
+function buildWaves() {
+  woofers.forEach(w => {
+    const box = new THREE.Box3().setFromObject(w), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+    const r = Math.max(sz.x, sz.y) / 2;
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.96, r * 1.04, 56), new THREE.MeshBasicMaterial({ color: '#fff0c8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      m.position.set(c.x, c.y, box.max.z + 0.03 + i * 0.004); m.renderOrder = 5; m.userData = { i, r }; scene.add(m); waves.push(m);
+    }
+  });
+}
+let candleGlow = null;
+function lightCandle() {
+  const lift = o => { if (o) o.position.y += 0.27; };
+  lift(scene.getObjectByName('P_wax')); lift(flame);
+  if (flame) {
+    flame.scale.set(1.5, 1.5, 1.5); flame.userData.s = 1.5;
+    flame.updateWorldMatrix(true, false); const wp = flame.getWorldPosition(new THREE.Vector3());
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,200,120,1)'); gr.addColorStop(0.35, 'rgba(255,150,60,.45)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    candleGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    candleGlow.position.copy(wp).add(new THREE.Vector3(0, 0.04, 0)); candleGlow.scale.setScalar(0.7); scene.add(candleGlow);
+  }
+}
 /* ================= tweens + loop ================= */
 const tweens = []; const ease = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 function tween(dur, fn, e = ease) { return new Promise(res => tweens.push({ t0: performance.now(), dur, fn, res, e })); }
 const lamp = { on: true, cur: 1 };
-let playing = false, armTarget = 0, spinV = 0;
+let playing = false, armTarget = 0, spinV = 0, waveAmp = 0;
 const clock = new THREE.Clock(), mo = new THREE.Matrix4(), tmpM = new THREE.Matrix4();
 function loop() {
   requestAnimationFrame(loop);
@@ -327,13 +354,18 @@ function loop() {
   if (recG) recG.rotation.y -= spinV * dt;
   if (named.ArmPivot) { const a = named.ArmPivot; a.rotation.y += (armTarget - a.rotation.y) * Math.min(1, dt * 3); }
   if (ledMat) ledMat.color.set(spinV > 0.3 ? '#ff3a1a' : '#4a0d06');
-  const kick = playing ? Math.pow(Math.max(0, Math.sin(t * Math.PI * 4.1)), 8) : 0, hat = playing ? Math.pow(Math.max(0, Math.sin(t * Math.PI * 8.2 + 1.2)), 10) * 0.35 : 0;
+  const lv = playing && window.crateAudioLevel ? window.crateAudioLevel() : null;
+  let kick = playing ? Math.pow(Math.max(0, Math.sin(t * Math.PI * 4.1)), 8) : 0, hat = playing ? Math.pow(Math.max(0, Math.sin(t * Math.PI * 8.2 + 1.2)), 10) * 0.35 : 0;
+  if (lv) { kick = Math.pow(Math.min(1, lv.bass * 1.25), 3); hat = Math.min(1, lv.hi * 1.6) * 0.35; }
   const beat = kick + hat;
   woofers.forEach(w => { if (w.userData.z0 === undefined) w.userData.z0 = w.position.z; w.position.z = w.userData.z0 + beat * 0.08; w.scale.setScalar(1 + kick * 0.09); });
   lamp.cur += ((lamp.on ? 1 : 0) - lamp.cur) * Math.min(1, dt * 4);
   if (lampMat) { if (!lampMat.userData.c0) lampMat.userData.c0 = lampMat.color.clone(); lampMat.color.copy(lampMat.userData.c0).multiplyScalar(0.25 + 0.75 * lamp.cur + beat * 0.15); }
   if (lamp.bump && named.Lamp) { const p = Math.min(1, (now - lamp.bump) / 500); const s = 1 + Math.sin(p * Math.PI * 3) * (1 - p) * 0.12; named.Lamp.scale.set(s, 1 / s, s); if (p >= 1) lamp.bump = 0; }
-  if (flame) flame.scale.y = 1 + Math.sin(t * 11) * 0.15 + (Math.random() - 0.5) * 0.08;
+  if (flame) { const fs = flame.userData.s || 1; flame.scale.y = fs * (1 + Math.sin(t * 11) * 0.15 + (Math.random() - 0.5) * 0.08); }
+  if (candleGlow) { const f = 0.85 + Math.sin(t * 9) * 0.06 + (Math.random() - 0.5) * 0.06; candleGlow.material.opacity = (0.55 + 0.4 * NIGHT.value) * f; candleGlow.scale.setScalar(0.62 * f + 0.25 * NIGHT.value); }
+  waveAmp += ((playing ? 1 : 0) - waveAmp) * Math.min(1, dt * 3);
+  waves.forEach(m => { const ph = (t * 0.85 + m.userData.i / 3) % 1; m.scale.setScalar(1 + ph * 0.85); m.material.opacity = Math.pow(1 - ph, 2) * (0.34 + kick * 0.5) * waveAmp; m.visible = waveAmp > 0.01; });
   sways.forEach((g, i) => { g.rotation.z = Math.sin(t * 0.8 + i) * 0.035; g.rotation.x = Math.cos(t * 0.6 + i) * 0.025; });
   if (motes.geo) { const a = motes.geo.attributes.position; for (let i = 0; i < a.count; i++) { const ph = motes[i]; a.setY(i, a.getY(i) + Math.sin(t * 0.3 + ph) * 0.0015 + 0.0006); a.setX(i, a.getX(i) + Math.cos(t * 0.25 + ph) * 0.001); if (a.getY(i) > 6.6) a.setY(i, 0.4); } a.needsUpdate = true; }
   cubGroups.forEach(g => { const inst = g.userData.inst; if (!inst || !g.userData.pop) return; const p = (now - g.userData.pop) / 900; const base = inst.userData.base;
