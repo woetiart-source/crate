@@ -314,16 +314,35 @@ function paintBg(nt) {
 }
 
 /* ================= speaker sound waves + candle ================= */
-const waves = [];
+const notes = []; window.__notes = notes; let noteSrc = [], noteTex = [], nextNote = 0;
 function buildWaves() {
-  woofers.forEach(w => {
-    const box = new THREE.Box3().setFromObject(w), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
-    const r = Math.max(sz.x, sz.y) / 2;
-    for (let i = 0; i < 3; i++) {
-      const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.96, r * 1.04, 56), new THREE.MeshBasicMaterial({ color: '#fff0c8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-      m.position.set(c.x, c.y, box.max.z + 0.03 + i * 0.004); m.renderOrder = 5; m.userData = { i, r }; scene.add(m); waves.push(m);
-    }
+  noteTex = ['\u266A', '\u266B', '\u266C'].map(ch => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+    g.font = 'bold 96px "Apple Symbols","Segoe UI Symbol","Noto Sans Symbols2",serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.shadowColor = 'rgba(255,170,80,.9)'; g.shadowBlur = 14; g.fillStyle = '#fff3d6'; g.fillText(ch, 64, 68);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
   });
+  noteSrc = woofers.map(w => { const box = new THREE.Box3().setFromObject(w); return { c: box.getCenter(new THREE.Vector3()), z: box.max.z, r: box.getSize(new THREE.Vector3()).x / 2 }; });
+  for (let i = 0; i < 16; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: noteTex[i % 3], transparent: true, depthWrite: false, depthTest: false, opacity: 0, toneMapped: false }));
+    sp.visible = false; sp.renderOrder = 6; sp.userData = { t0: -1 }; scene.add(sp); notes.push(sp);
+  }
+}
+function spawnNote(t) {
+  if (!noteSrc.length) return; const sp = notes.find(n => n.userData.t0 < 0); if (!sp) return;
+  const src = noteSrc[Math.floor(Math.random() * noteSrc.length)];
+  sp.material.map = noteTex[Math.floor(Math.random() * 3)];
+  sp.userData = { t0: t, life: 2.8 + Math.random() * 1.2, x: src.c.x + (Math.random() - 0.5) * src.r, y: src.c.y + src.r * 0.4, z: src.z + 0.15, dx: (Math.random() - 0.5) * 1.6, ph: Math.random() * 6, sz: 0.95 + Math.random() * 0.35, rot: (Math.random() - 0.5) * 0.6 };
+  sp.visible = true;
+}
+function updateNotes(t) {
+  if (playing && t > nextNote) { spawnNote(t); nextNote = t + 0.35 + Math.random() * 0.4; }
+  notes.forEach(sp => { const u = sp.userData; if (u.t0 < 0) return; const p = (t - u.t0) / u.life;
+    if (p >= 1) { u.t0 = -1; sp.visible = false; return; }
+    sp.position.set(u.x + u.dx * p + Math.sin(t * 2.2 + u.ph) * 0.12, u.y + p * 3.6, u.z + p * 0.8);
+    sp.material.rotation = u.rot + Math.sin(t * 2.6 + u.ph) * 0.25;
+    sp.material.opacity = Math.min(1, p * 6) * Math.pow(1 - p, 0.6) * 0.95;
+    sp.scale.setScalar(u.sz * (0.6 + Math.min(1, p * 4) * 0.4)); });
 }
 let candleGlow = null;
 function lightCandle() {
@@ -354,9 +373,7 @@ function loop() {
   if (recG) recG.rotation.y -= spinV * dt;
   if (named.ArmPivot) { const a = named.ArmPivot; a.rotation.y += (armTarget - a.rotation.y) * Math.min(1, dt * 3); }
   if (ledMat) ledMat.color.set(spinV > 0.3 ? '#ff3a1a' : '#4a0d06');
-  const lv = playing && window.crateAudioLevel ? window.crateAudioLevel() : null;
-  let kick = playing ? Math.pow(Math.max(0, Math.sin(t * Math.PI * 4.1)), 8) : 0, hat = playing ? Math.pow(Math.max(0, Math.sin(t * Math.PI * 8.2 + 1.2)), 10) * 0.35 : 0;
-  if (lv) { kick = Math.pow(Math.min(1, lv.bass * 1.25), 3); hat = Math.min(1, lv.hi * 1.6) * 0.35; }
+  const kick = playing ? Math.pow(Math.max(0, Math.sin(t * Math.PI * 4.1)), 8) : 0, hat = playing ? Math.pow(Math.max(0, Math.sin(t * Math.PI * 8.2 + 1.2)), 10) * 0.35 : 0;
   const beat = kick + hat;
   woofers.forEach(w => { if (w.userData.z0 === undefined) w.userData.z0 = w.position.z; w.position.z = w.userData.z0 + beat * 0.08; w.scale.setScalar(1 + kick * 0.09); });
   lamp.cur += ((lamp.on ? 1 : 0) - lamp.cur) * Math.min(1, dt * 4);
@@ -364,8 +381,7 @@ function loop() {
   if (lamp.bump && named.Lamp) { const p = Math.min(1, (now - lamp.bump) / 500); const s = 1 + Math.sin(p * Math.PI * 3) * (1 - p) * 0.12; named.Lamp.scale.set(s, 1 / s, s); if (p >= 1) lamp.bump = 0; }
   if (flame) { const fs = flame.userData.s || 1; flame.scale.y = fs * (1 + Math.sin(t * 11) * 0.15 + (Math.random() - 0.5) * 0.08); }
   if (candleGlow) { const f = 0.85 + Math.sin(t * 9) * 0.06 + (Math.random() - 0.5) * 0.06; candleGlow.material.opacity = (0.55 + 0.4 * NIGHT.value) * f; candleGlow.scale.setScalar(0.62 * f + 0.25 * NIGHT.value); }
-  waveAmp += ((playing ? 1 : 0) - waveAmp) * Math.min(1, dt * 3);
-  waves.forEach(m => { const ph = (t * 0.85 + m.userData.i / 3) % 1; m.scale.setScalar(1 + ph * 0.85); m.material.opacity = Math.pow(1 - ph, 2) * (0.34 + kick * 0.5) * waveAmp; m.visible = waveAmp > 0.01; });
+  updateNotes(t);
   sways.forEach((g, i) => { g.rotation.z = Math.sin(t * 0.8 + i) * 0.035; g.rotation.x = Math.cos(t * 0.6 + i) * 0.025; });
   if (motes.geo) { const a = motes.geo.attributes.position; for (let i = 0; i < a.count; i++) { const ph = motes[i]; a.setY(i, a.getY(i) + Math.sin(t * 0.3 + ph) * 0.0015 + 0.0006); a.setX(i, a.getX(i) + Math.cos(t * 0.25 + ph) * 0.001); if (a.getY(i) > 6.6) a.setY(i, 0.4); } a.needsUpdate = true; }
   cubGroups.forEach(g => { const inst = g.userData.inst; if (!inst || !g.userData.pop) return; const p = (now - g.userData.pop) / 900; const base = inst.userData.base;
