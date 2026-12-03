@@ -97,10 +97,10 @@ function fallbackCover(r) {
     g.font = '500 16px Inter Tight, Arial'; g.globalAlpha = 0.85; g.fillText(String(r.artist || '').slice(0, 26), 16, h - 14);
   }));
 }
-const coverCache = new Map();
+const coverCache = new Map(); const coverMats = [];
 function coverMaterial(r) {
   const key = (r.cover || '') + '|' + r.title; if (coverCache.has(key)) return coverCache.get(key);
-  const mat = L('#ffffff', { map: fallbackCover(r) });
+  const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', map: fallbackCover(r), toneMapped: false }); coverMats.push(mat); // true-to-life cover colours, dimmed a little at night
   if (r.cover) loadTex(r.cover, 1000).then(tx => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = renderer.capabilities.getMaxAnisotropy(); mat.map = tx; mat.needsUpdate = true; }).catch(() => {});
   coverCache.set(key, mat); return mat;
 }
@@ -135,7 +135,7 @@ const anchors = cubs.map(c => new THREE.Vector3(KX + c.cx, c.fy + 0.12, KZ + KD 
 /* ================= load the baked room ================= */
 const named = {}; const sways = []; const tinted = []; let woofers = [], lampMat = null, flame = null, ledMat = null;
 const lmTex = {};
-function loadLM(k) { return new Promise(res => new THREE.TextureLoader().load(`lm_${k}.jpg?v=20261203i`, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 8; lmTex[k] = t; res(); }, undefined, () => res())); }
+function loadLM(k) { return new Promise(res => new THREE.TextureLoader().load(`lm_${k}.jpg?v=20261203j`, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 8; lmTex[k] = t; res(); }, undefined, () => res())); }
 // day + evening lightmaps, blended in the shader by the real time of day
 const NIGHT = { value: 0 };
 function addNight(m, lmN) {
@@ -145,7 +145,7 @@ function addNight(m, lmN) {
   m.customProgramCacheKey = () => 'night2';
 }
 const ready = Promise.all(['S', 'F', 'P', 'S_n', 'F_n', 'P_n'].map(loadLM)).then(() => new Promise((res, rej) => {
-  new GLTFLoader().load('room.glb?v=20261203i', g => res(g), e => { if (e.total && loadEl) loadEl.textContent = `Kamer laden… ${Math.round(e.loaded / e.total * 100)}%`; }, rej);
+  new GLTFLoader().load('room.glb?v=20261203j', g => res(g), e => { if (e.total && loadEl) loadEl.textContent = `Kamer laden… ${Math.round(e.loaded / e.total * 100)}%`; }, rej);
 })).then(gltf => {
   const root = gltf.scene; scene.add(root);
   root.traverse(o => {
@@ -451,6 +451,7 @@ function loop() {
   if (halo) halo.material.opacity = (0.28 + 0.3 * nt) * lamp.cur + beat * 0.08;
   bloom.strength = 0.26 + 0.14 * nt; renderer.toneMappingExposure = 0.78 - 0.1 * nt;
   if (motes.geo) motes.pts.material.opacity = 0.55 * (1 - nt);
+  const cb = 0.96 - 0.3 * nt; coverMats.forEach(m => m.color.setRGB(cb, cb * (1 - 0.04 * nt), cb * (1 - 0.1 * nt)));
   if (!host.offsetParent) return;
   ctl.update();
   ctl.target.x = THREE.MathUtils.clamp(ctl.target.x, -5, 5.5); ctl.target.y = THREE.MathUtils.clamp(ctl.target.y, 1, 7.5); ctl.target.z = THREE.MathUtils.clamp(ctl.target.z, -3, 3);

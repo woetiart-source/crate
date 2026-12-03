@@ -85,7 +85,7 @@ function fallbackCover(r) {
 const coverCache = new Map();
 function coverMat(r) {
   const k = (r.cover || '') + '|' + r.title; if (coverCache.has(k)) return coverCache.get(k);
-  const m = L('#ffffff', { map: fallbackCover(r) });
+  const m = new THREE.MeshBasicMaterial({ color: '#f4f2ee', map: fallbackCover(r), toneMapped: false });
   if (r.cover) loadTex(r.cover, 600).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; m.needsUpdate = true; }).catch(() => {});
   coverCache.set(k, m); return m;
 }
