@@ -504,7 +504,7 @@ async function putOnDeck(r){
   else{toast('Geen preview gevonden. Tijd voor de echte plaat 😉');paintDeck()}
 }
 function togglePlay(){if(!S.deck)return;S.deckPaused=!S.deckPaused;
-  if(P.rec===S.deck&&P.a.src){if(S.deckPaused)P.a.pause();else P.a.play().catch(()=>{})}
+  if(P.rec===S.deck&&P.a.src){if(S.deckPaused)tapeStop(P.a);else tapeStart(P.a)}
   else if(!S.deckPaused){previews(S.deck.artist,S.deck.title).then(pv=>{if(pv.length&&!S.deckPaused)playQueue(S.deck,pv.slice(0,16),0)})}
   paintDeck()}
 $('#deckPlay').onclick=()=>S.deck?togglePlay():toast('Kies eerst een plaat');
@@ -619,14 +619,25 @@ function playIdx(fade=.4){const t=P.queue[P.idx];if(!t)return;X.adv=false;X.err=
   if(!hard)vol(nx,1,fade);
   X.els.forEach(a=>{if(a===nx||a.paused)return;if(hard){a.pause();return}vol(a,0,fade);setTimeout(()=>{if(a!==P.a)a.pause()},fade*1000+60)});
   $('#miniCv').innerHTML=cvHTML(P.rec);$('#miniTx').innerHTML=`${esc(t.name)}<br><span>${esc(P.rec.artist)} · preview</span>`;syncUI()}
+// tape stop: the record slows down (pitch drops) like a turntable losing power; tape start does the reverse
+const TAPE=950;
+function setPitchLock(a,on){try{a.preservesPitch=on;a.webkitPreservesPitch=on;a.mozPreservesPitch=on}catch(e){}}
+function rate(a,r){try{a.playbackRate=r}catch(e){try{a.playbackRate=Math.max(.5,r)}catch(e2){}}}
+function tapeStop(a){if(a.paused)return;clearInterval(X.tapeTm);X.tape=true;setPitchLock(a,false);const t0=performance.now();
+  vol(a,0,TAPE/1000*1.1);
+  X.tapeTm=setInterval(()=>{const p=Math.min(1,(performance.now()-t0)/TAPE);rate(a,Math.max(.07,Math.pow(1-p,1.3)));
+    if(p>=1){clearInterval(X.tapeTm);a.pause();rate(a,1);setPitchLock(a,true);X.tape=false}},30)}
+function tapeStart(a){clearInterval(X.tapeTm);X.tape=true;setPitchLock(a,false);rate(a,.25);vol(a,0,0);a.play().catch(()=>{});vol(a,1,.45);const t0=performance.now();
+  X.tapeTm=setInterval(()=>{const p=Math.min(1,(performance.now()-t0)/550);rate(a,.25+.75*(1-Math.pow(1-p,2)));
+    if(p>=1){clearInterval(X.tapeTm);rate(a,1);setPitchLock(a,true);X.tape=false}},30)}
 function endQueue(fade){const a=P.a;if(fade&&!(X.noCors&&!X.volOK)){vol(a,0,fade);setTimeout(()=>{if(a===P.a){a.pause();vol(a,1,0)}S.armDown=false;syncUI()},fade*1000)}else{a.pause();S.armDown=false;syncUI()}}
 function syncUI(){if(P.a.src===SILENT)return;$('#miniBtn').textContent=P.a.paused?'▶':'❚❚';$('#mini').classList.toggle('on',!!P.a.src&&S.view!=='shelf');markPlaying();paintDeck()}
 const onA=(ev,fn)=>X.els.forEach(a=>a.addEventListener(ev,e=>{if(e.target===P.a)fn(e)}));
 onA('ended',()=>{if(X.adv)return;P.idx++;if(P.idx<P.queue.length)playIdx(.4);else endQueue(0)});
 onA('timeupdate',()=>{const a=P.a,end=P.cap||(isFinite(a.duration)&&a.duration)||30;$('#miniBar').style.width=(Math.min(1,a.currentTime/end)*100)+'%';
-  if(!X.adv&&a.currentTime>1&&a.currentTime>=end-XF){X.adv=true;P.idx++;if(P.idx<P.queue.length)playIdx(XF);else endQueue(XF)}
+  if(!X.adv&&!X.tape&&a.currentTime>1&&a.currentTime>=end-XF){X.adv=true;P.idx++;if(P.idx<P.queue.length)playIdx(XF);else endQueue(XF)}
   if(S.samp&&P.rec===S.samp)paintSampler()});
-onA('play',()=>{if(!X.adv)vol(P.a,1,.15);syncUI()});
+onA('play',()=>{if(!X.adv&&!X.tape)vol(P.a,1,.15);syncUI()});
 onA('pause',()=>{X.els.forEach(a=>{if(a!==P.a&&!a.paused)a.pause()});syncUI()});
 // a host without CORS headers: switch to the plain players and retry the same track
 X.els.slice(0,2).forEach(a=>a.addEventListener('error',()=>{if(a!==P.a||!a.src||a.src===SILENT||X.noCors)return;X.noCors=true;playIdx(0)}));
@@ -897,6 +908,6 @@ boot();
 }
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="room.js"></script>
+<script type="module" src="room.js?v=20261203b"></script>
 </body>
 </html>
