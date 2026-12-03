@@ -322,10 +322,22 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 .pill.pf.less{opacity:.5;text-decoration:line-through}
 #v-prefs label{display:block;font-size:13px;color:var(--mute)}#v-prefs label .field{width:100%;margin-top:4px;box-sizing:border-box}
 .tabs button{font-size:10px;letter-spacing:-.1px}
+
+.btn.sotd{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;letter-spacing:.2px;background:linear-gradient(135deg,#2f3a2c,#46523f);color:#f6e7c6;box-shadow:0 10px 24px var(--shadow)}
+.btn.sotd .dice{display:inline-block;font-size:18px;transition:transform .3s}
+.btn.sotd.rolling .dice{animation:dice .45s linear infinite}
+@keyframes dice{to{transform:rotate(360deg)}}
+.rec.picked .cv{box-shadow:0 0 0 3px #f2d23c,0 18px 40px rgba(242,180,60,.55)!important}
+#sotdCard{margin:6px 18px 0}
+#sotdCard .sc{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--glass2);border:1px solid var(--gline);box-shadow:0 10px 28px var(--shadow);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+#sotdCard small{display:block;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--mute)}
+#sotdCard b{display:block;font-size:15px;line-height:1.2}
+#sotdCard .acts{margin-left:auto;display:flex;gap:6px}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
 </style>
 <script>
 // always run the newest build: GitHub Pages caches index.html for ~10 minutes, so check a tiny version file
-(function(){var APPV='20261203n';function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(v){v=(v||'').trim();
+(function(){var APPV='20261203o';function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(v){v=(v||'').trim();
   if(v&&v!==APPV){var p=new URLSearchParams(location.search);if(p.get('v')===v)return;p.set('v',v);location.replace(location.pathname+'?'+p.toString()+location.hash)}}).catch(function(){})}
   chk();document.addEventListener('visibilitychange',function(){if(!document.hidden)chk()})})();
 </script>
@@ -350,8 +362,10 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
       <option value="added">Nieuwste</option><option value="artist">Artiest</option><option value="year">Jaar</option><option value="label">Label</option><option value="title">Titel</option><option value="shuffle">Shuffle</option></select></div>
     <div class="chips" id="srcChips"></div>
     <div class="srch"><input id="q" type="search" placeholder="Zoek artiest, titel, label…" autocomplete="off"></div>
+    <div class="pad" style="padding-top:2px"><button class="btn sotd" id="sotdBtn"><span class="dice">🎲</span> Spin of the day</button></div>
     <div class="stage"><div class="shelf" id="shelf" tabindex="0" aria-label="Platen in dit vak"></div></div>
     <div class="now" id="nowInfo"></div>
+    <div id="sotdCard"></div>
     <div class="navr"><button id="prevBtn" aria-label="Vorige">‹</button><button class="put" id="putBtn">Op de draaitafel</button><button id="openBtn">Info</button><button id="nextBtn" aria-label="Volgende">›</button></div>
     <div class="count" id="countInfo"></div>
   </div>
@@ -806,7 +820,7 @@ function storeSlots(){const pf=prefs();const ts=[...pf.styles,...tasteStyles().m
   return ts.slice(0,6).map(g=>({genre:g,recs:S.coll.filter(r=>(r.styles||[]).includes(g)||(r.genres||[]).includes(g)).slice(0,8).map(roomRec)}))}
 function feedStore(){if(!ST())return;S.storeSlots=storeSlots();ST().setData(S.storeSlots)}
 function ensureStore(){if(ST()){return}if(storeLoading)return;storeLoading=true;
-  import('./store.js?v=20261203n').catch(()=>{const l=$('#storeLoad');if(l)l.textContent='De winkel laden lukt niet. Kies hierboven een genre.'})}
+  import('./store.js?v=20261203o').catch(()=>{const l=$('#storeLoad');if(l)l.textContent='De winkel laden lukt niet. Kies hierboven een genre.'})}
 window.addEventListener('storeready',()=>{feedStore();ST().on.pick=k=>openBin(k)});
 function setDig(mode){$('#v-swipe').dataset.dig=mode;S.dig=mode;
   if(mode==='store'){if(P.rec&&S.sdeck.includes(P.rec))P.a.pause();ST()&&ST().overview()}}
@@ -902,7 +916,7 @@ let scan=null;
 function validCode(c){if(/^\d{6,7}$/.test(c))return true;if(!/^(\d{8}|\d{12,13})$/.test(c))return false;const d=c.split('').map(Number),k=d.pop();let t=0;d.reverse().forEach((x,i)=>t+=x*(i%2?1:3));return (10-t%10)%10===k}
 async function getDetector(){const F=['ean_13','ean_8','upc_a','upc_e'];
   if('BarcodeDetector' in window){try{const sup=await BarcodeDetector.getSupportedFormats();if(sup.includes('ean_13'))return new BarcodeDetector({formats:F})}catch(e){}}
-  const m=await import('./scanlib.js?v=20261203n');return new m.BarcodeDetector({formats:F})}
+  const m=await import('./scanlib.js?v=20261203o');return new m.BarcodeDetector({formats:F})}
 function stopScan(){if(!scan)return;clearTimeout(scan.t);scan.stream.getTracks().forEach(t=>t.stop());scan=null;$('#reader').innerHTML='';$('#reader').classList.remove('on');$('#camBtn').textContent='Start camera'}
 async function startScan(){const b=$('#camBtn'),box=$('#reader');b.disabled=true;b.textContent='Camera starten…';
   try{const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}});
@@ -976,6 +990,24 @@ $('#wGrid').addEventListener('click',e=>{const b=e.target.closest('.wcard');if(!
 
 /* Kamer fills exactly the space between its top and the tab bar (iPhone safe areas included) */
 
+
+/* ================= spin of the day: rattle through the shelf and land on one ================= */
+function tickSound(f){try{const c=X.ctx;if(!c||c.state!=='running')return;const o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.06,c.currentTime);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.05);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.06)}catch(e){}}
+let rolling=false;
+async function spinOfTheDay(){if(rolling||!S.list.length)return;rolling=true;const btn=$('#sotdBtn');btn.classList.add('rolling');$('#sotdCard').innerHTML='';
+  $$('#shelf .rec.picked').forEach(e=>e.classList.remove('picked'));
+  const sh=$('#shelf'),n=S.list.length,p=pitch();const target=Math.random()*n|0;
+  const start=Math.max(0,S.center),laps=n>6?Math.max(1,Math.ceil(28/n)):4;let steps=(target-start+n)%n+laps*n;if(steps<18)steps+=n;
+  sh.style.scrollSnapType='none';
+  for(let k=1;k<=steps;k++){const i=(start+k)%n;sh.scrollLeft=i*p;layout();
+    const t=k/steps;tickSound(520+260*(1-t));if(k%3===0&&navigator.vibrate)navigator.vibrate(6);
+    await new Promise(r=>setTimeout(r,28+Math.pow(t,3)*320))}
+  sh.style.scrollSnapType='';rolling=false;btn.classList.remove('rolling');
+  const r=S.list[target];const el=S.recs[target];el&&el.classList.add('picked');navigator.vibrate&&navigator.vibrate([20,40,30]);tickSound(880);
+  store.set('sotd',{d:new Date().toDateString(),title:r.title,artist:r.artist});
+  $('#sotdCard').innerHTML=`<div class="sc"><div><small>Spin of the day</small><b>${esc(r.title)}</b><span class="mute small">${esc(r.artist)}</span></div><div class="acts"><button class="btn" id="sotdPut">Draaien</button><button class="btn ghost" id="sotdAgain" aria-label="Nog een keer">↻</button></div></div>`;
+  $('#sotdPut').onclick=()=>putOnDeck(r,el&&el.querySelector('.cv'));$('#sotdAgain').onclick=spinOfTheDay}
+$('#sotdBtn').onclick=()=>{unlockAudio();initGraph&&initGraph();X.ctx&&X.ctx.resume().catch(()=>{});spinOfTheDay()};
 /* ================= preferences (Voorkeur tab) ================= */
 function prefs(){const p=store.get('prefs',{})||{};return{decades:p.decades||[],yFrom:p.yFrom||'',yTo:p.yTo||'',artists:p.artists||[],styles:p.styles||[],avoid:p.avoid||[]}}
 function savePrefs(p){store.set('prefs',p);S.sdeck=[];$$('#crate .rcard').forEach(x=>x.remove());if(ST())feedStore()}
@@ -1051,6 +1083,6 @@ boot();
 }
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="room.js?v=20261203n"></script>
+<script type="module" src="room.js?v=20261203o"></script>
 </body>
 </html>
