@@ -200,7 +200,7 @@ const anchors = cubs.map(c => new THREE.Vector3(KX + c.cx, c.fy + 0.12, KZ + KD 
 /* ================= load the baked room ================= */
 const named = {}; const sways = []; const tinted = []; let woofers = [], lampMat = null, flame = null, ledMat = null;
 const lmTex = {};
-function loadLM(k) { return new Promise(res => new THREE.TextureLoader().load(`lm_${k}.jpg?v=20261203r`, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 8; lmTex[k] = t; res(); }, undefined, () => res())); }
+function loadLM(k) { return new Promise(res => new THREE.TextureLoader().load(`lm_${k}.jpg?v=20261204a`, t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 8; lmTex[k] = t; res(); }, undefined, () => res())); }
 // day + evening lightmaps, blended in the shader by the real time of day
 const NIGHT = { value: 0 };
 function addNight(m, lmN) {
@@ -210,7 +210,7 @@ function addNight(m, lmN) {
   m.customProgramCacheKey = () => 'night2';
 }
 const ready = Promise.all(['S', 'F', 'P', 'S_n', 'F_n', 'P_n'].map(loadLM)).then(() => new Promise((res, rej) => {
-  new GLTFLoader().load('room.glb?v=20261203r', g => res(g), e => { if (e.total && loadEl) loadEl.textContent = `Kamer laden… ${Math.round(e.loaded / e.total * 100)}%`; }, rej);
+  new GLTFLoader().load('room.glb?v=20261204a', g => res(g), e => { if (e.total && loadEl) loadEl.textContent = `Kamer laden… ${Math.round(e.loaded / e.total * 100)}%`; }, rej);
 })).then(gltf => {
   const root = gltf.scene; scene.add(root);
   root.traverse(o => {
