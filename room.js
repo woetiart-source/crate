@@ -74,18 +74,19 @@ const VIEWS = {
   corner: { target: new THREE.Vector3(1.8, 4.3, -2.6), zoom: 2.45, dir: new THREE.Vector3(0.55, 0.62, 1.1) },
   deck: { target: new THREE.Vector3(1.7, 3.62, -2.72), zoom: 6.2, dir: new THREE.Vector3(0.32, 1.25, 0.9) }
 };
+if (innerWidth / innerHeight < 0.8) VIEWS.wide.zoom = 0.86;   // tall phone screens: a bit more room around the diorama
 VIEWS.home.dir.normalize(); VIEWS.wide.dir.normalize(); VIEWS.corner.dir.normalize(); VIEWS.deck.dir.normalize();
-cam.position.copy(VIEWS.home.target).addScaledVector(VIEWS.home.dir, 40); cam.zoom = VIEWS.home.zoom;
+cam.position.copy(VIEWS.wide.target).addScaledVector(VIEWS.wide.dir, 40); cam.zoom = VIEWS.wide.zoom;   // start on the whole room
 const ctl = new OrbitControls(cam, renderer.domElement);
-ctl.target.copy(VIEWS.home.target);
+ctl.target.copy(VIEWS.wide.target);
 ctl.enableDamping = true; ctl.dampingFactor = 0.09;
 ctl.minAzimuthAngle = THREE.MathUtils.degToRad(4); ctl.maxAzimuthAngle = THREE.MathUtils.degToRad(80);
 ctl.minPolarAngle = THREE.MathUtils.degToRad(18); ctl.maxPolarAngle = THREE.MathUtils.degToRad(76);
 ctl.minZoom = 0.8; ctl.maxZoom = 8; ctl.screenSpacePanning = true;
 ctl.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 ctl.update();
-let view = 'home';
-const baseDir = VIEWS.home.dir.clone();
+let view = 'wide';
+const baseDir = VIEWS.wide.dir.clone();
 /* phone: look around by tilting/turning the phone (gyro), not by dragging */
 const TILT = { on: false, yaw: 0, pitch: 0, ty: 0, tp: 0, b0: null, g0: null, a0: null };
 const COARSE = matchMedia('(pointer: coarse)').matches;
@@ -468,7 +469,7 @@ async function openDoor() {
   await tween(700, p => { door.pivot.rotation.y = p * 1.85; door.glow.material.opacity = p; });
   api.on.dig && api.on.dig(); door.busy = false;
 }
-function closeDoor() { if (!door) return; door.pivot.rotation.y = 0; door.glow.material.opacity = 0; flyTo('home', 10); }
+function closeDoor() { if (!door) return; door.pivot.rotation.y = 0; door.glow.material.opacity = 0; flyTo('wide', 10); }
 /* ================= tweens + loop ================= */
 const tweens = []; const ease = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 function tween(dur, fn, e = ease) { return new Promise(res => tweens.push({ t0: performance.now(), dur, fn, res, e })); }
