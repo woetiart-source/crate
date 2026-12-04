@@ -88,7 +88,7 @@ ctl.update();
 let view = 'wide';
 const baseDir = VIEWS.wide.dir.clone();
 /* phone: look around by tilting/turning the phone (gyro), not by dragging */
-const TILT = { on: false, yaw: 0, pitch: 0, ty: 0, tp: 0, b0: null, g0: null, a0: null };
+const TILT = { ok: false, on: false, yaw: 0, pitch: 0, ty: 0, tp: 0, b0: null, g0: null, a0: null };
 const COARSE = matchMedia('(pointer: coarse)').matches;
 if (COARSE) {
   ctl.enableRotate = false; ctl.enablePan = false; ctl.enableZoom = false;
@@ -101,8 +101,20 @@ if (COARSE) {
     const yaw = -wrap(a - TILT.a0) + (e.gamma - TILT.g0);           // turning + sideways tilt
     TILT.ty = THREE.MathUtils.clamp(yaw, -28, 28); TILT.tp = THREE.MathUtils.clamp(e.beta - TILT.b0, -18, 18); TILT.on = true;
   });
-  const ask = () => { const D = window.DeviceOrientationEvent; if (D && typeof D.requestPermission === 'function') D.requestPermission().catch(() => {}); };
-  window.addEventListener('touchend', ask, { once: true });
+  // iPhone: Safari only keeps the motion permission while Safari stays open, so ask as rarely as possible:
+  // never when the sensor is already streaming (reload in the same session), quietly re-use an earlier "yes",
+  // and never nag again after a "no"
+  const D = window.DeviceOrientationEvent, KEY = 'crate:gyro';
+  const mem = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
+  const keep = v => { try { localStorage.setItem(KEY, v); } catch (e) {} };
+  if (D && typeof D.requestPermission === 'function') {
+    if (mem() === 'granted') D.requestPermission().then(r => { if (r === 'granted') TILT.ok = true; }).catch(() => {});   // silent if Safari still remembers
+    const ask = () => {
+      if (TILT.on || TILT.ok || mem() === 'denied') return;
+      D.requestPermission().then(r => { keep(r); TILT.ok = r === 'granted'; }).catch(() => {});
+    };
+    window.addEventListener('touchend', ask, { once: true });
+  }
 }
 
 // multisampled buffers: post-processing otherwise drops the canvas antialiasing (jaggy edges on phones)
