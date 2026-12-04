@@ -101,19 +101,17 @@ if (COARSE) {
     const yaw = -wrap(a - TILT.a0) + (e.gamma - TILT.g0);           // turning + sideways tilt
     TILT.ty = THREE.MathUtils.clamp(yaw, -28, 28); TILT.tp = THREE.MathUtils.clamp(e.beta - TILT.b0, -18, 18); TILT.on = true;
   });
-  // iPhone: Safari only keeps the motion permission while Safari stays open, so ask as rarely as possible:
-  // never when the sensor is already streaming (reload in the same session), quietly re-use an earlier "yes",
-  // and never nag again after a "no"
-  const D = window.DeviceOrientationEvent, KEY = 'crate:gyro';
-  const mem = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
-  const keep = v => { try { localStorage.setItem(KEY, v); } catch (e) {} };
+  // iPhone: Safari only keeps the motion permission while the page/app stays open. Ask on the first tap,
+  // but not when the sensor is already streaming, and not again after an explicit "no" (the ⌖ button can re-ask).
+  // Never call requestPermission without a tap: iOS then silently denies for the rest of the session.
+  const D = window.DeviceOrientationEvent, KEY = 'crate:gyro2';
   if (D && typeof D.requestPermission === 'function') {
-    if (mem() === 'granted') D.requestPermission().then(r => { if (r === 'granted') TILT.ok = true; }).catch(() => {});   // silent if Safari still remembers
     const ask = () => {
-      if (TILT.on || TILT.ok || mem() === 'denied') return;
-      D.requestPermission().then(r => { keep(r); TILT.ok = r === 'granted'; }).catch(() => {});
+      let no = false; try { no = localStorage.getItem(KEY) === 'denied'; } catch (e) {}
+      if (TILT.on || no) return;
+      D.requestPermission().then(r => { try { localStorage.setItem(KEY, r); } catch (e) {} }).catch(() => {});
     };
-    window.addEventListener('touchend', ask, { once: true });
+    setTimeout(() => window.addEventListener('touchend', ask, { once: true }), 400);
   }
 }
 
@@ -596,7 +594,7 @@ const api = {
   openDoor, closeDoor,
   clearDeck() { if (recG) recG.visible = false; playing = false; armTarget = 0; },
   home() { flyTo('home'); },
-  recenter() { const D = window.DeviceOrientationEvent; if (COARSE && !TILT.on && D && typeof D.requestPermission === 'function') D.requestPermission().then(r => { try { localStorage.setItem('crate:gyro', r); } catch (e) {} }).catch(() => {});
+  recenter() { const D = window.DeviceOrientationEvent; if (COARSE && !TILT.on && D && typeof D.requestPermission === 'function') D.requestPermission().then(r => { try { localStorage.setItem('crate:gyro2', r); } catch (e) {} }).catch(() => {});
     TILT.b0 = null; TILT.ty = TILT.tp = 0; return flyTo(view === 'cub' ? 'home' : view, 700); },
   wide() { flyTo('wide'); },
   zoomDeck() { flyTo('deck'); },
