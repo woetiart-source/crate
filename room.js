@@ -596,7 +596,8 @@ const api = {
   openDoor, closeDoor,
   clearDeck() { if (recG) recG.visible = false; playing = false; armTarget = 0; },
   home() { flyTo('home'); },
-  recenter() { TILT.b0 = null; TILT.ty = TILT.tp = 0; return flyTo(view === 'cub' ? 'home' : view, 700); },
+  recenter() { const D = window.DeviceOrientationEvent; if (COARSE && !TILT.on && D && typeof D.requestPermission === 'function') D.requestPermission().then(r => { try { localStorage.setItem('crate:gyro', r); } catch (e) {} }).catch(() => {});
+    TILT.b0 = null; TILT.ty = TILT.tp = 0; return flyTo(view === 'cub' ? 'home' : view, 700); },
   wide() { flyTo('wide'); },
   zoomDeck() { flyTo('deck'); },
   focusCubby(k) { const a = anchors[k]; if (!a) return; VIEWS.cub = { target: a.clone().add(new THREE.Vector3(0, 0.7, 0)), zoom: 3.4, dir: VIEWS.home.dir }; flyTo('cub', 750); },
