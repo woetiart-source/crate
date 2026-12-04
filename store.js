@@ -6,6 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const V = new URL(import.meta.url).searchParams.get('v') || '1';
 const host = document.getElementById('store');
@@ -17,7 +18,39 @@ const LM_SCALE = 0.4, LM_INTENSITY = Math.PI / LM_SCALE;
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, /iPhone|iPad|Android/.test(navigator.userAgent) ? 2.5 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.8;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; const EXPO = 0.8; renderer.toneMappingExposure = EXPO;
+const envTex = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+
+/* ================= "Cycles look": roughness-aware glossy reflections on the baked surfaces =================
+   The lightmaps carry Cycles' diffuse light; this adds the specular half: a blurred room reflection,
+   Fresnel-weighted and tinted by the light that reaches each spot (so dark corners don't shine). */
+const CY_FRAG = `
+#ifdef USE_ENVMAP
+  #ifdef USE_LIGHTMAP
+    vec3 cyIrr = lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI;
+  #else
+    vec3 cyIrr = vec3(1.0);
+  #endif
+  float cyNdv = clamp(vCyNdv, 0.0, 1.0);
+  float cyF = uF0 + (1.0 - uF0) * pow(1.0 - cyNdv, 5.0);
+  vec3 cyEnv = textureCubeUV(envMap, vReflect, uRough).rgb;
+  outgoingLight += cyEnv * cyIrr * cyF * uSpecK;
+#endif`;
+function cyclesLook(m, src) {
+  if (m.envMap || !src) return;
+  const r = src.roughness ?? 0.6, met = src.metalness ?? 0;
+  if (r > 0.9 && met < 0.2) return;                       // fabrics, paper, plaster: stay matte
+  m.envMap = envTex;
+  const uni = { uRough: { value: Math.min(1, Math.max(0.06, r)) }, uF0: { value: 0.04 + 0.5 * met }, uSpecK: { value: (r < 0.4 ? 3.0 : 1.8) * (1 + met) } };
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (sh, rd) => { prev.call(m, sh, rd); Object.assign(sh.uniforms, uni);
+    sh.vertexShader = 'varying float vCyNdv;\n' + sh.vertexShader.replace('#include <envmap_vertex>', '#include <envmap_vertex>\n#ifdef USE_ENVMAP\n vCyNdv = abs(dot(normalize(-cameraToVertex), worldNormal));\n#endif');
+    sh.fragmentShader = 'uniform float uRough, uF0, uSpecK;\nvarying float vCyNdv;\n' + sh.fragmentShader
+      .replace('#include <envmap_pars_fragment>', '#include <envmap_pars_fragment>\n#include <cube_uv_reflection_fragment>')
+      .replace('#include <envmap_fragment>', CY_FRAG); };
+  m.customProgramCacheKey = () => prevKey() + '|cy';
+}
+
 renderer.setClearColor(0x000000, 0); host.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 
@@ -126,7 +159,7 @@ const ready = Promise.all(['S', 'F', 'P', 'S_n', 'F_n', 'P_n'].map(loadLM)).then
       else glows.push(m);
     } else {
       m = new THREE.MeshBasicMaterial({ color: src.color, map: src.map || null, lightMap: lmTex[u.lm] || null, lightMapIntensity: LM_INTENSITY });
-      addNight(m, lmTex[u.lm + '_n']);
+      addNight(m, lmTex[u.lm + '_n']); cyclesLook(m, src);
     }
     o.material = m;
     const k = slotOf(o.name || o.parent?.name || ''); if (k >= 0) { o.userData.slot = k; clickables.push(o); }
@@ -259,7 +292,7 @@ function loop() {
   NIGHT.value += (nightTarget() - NIGHT.value) * Math.min(1, dt * 1.5); const nt = NIGHT.value;
   tinted.forEach(m => m.color.lerpColors(m.userData.day, m.userData.night, nt));
   hemi.intensity = 1.6 - 1.0 * nt; key.intensity = 1.2 * (1 - nt);
- if (bloom) bloom.strength = 0.3 + 0.2 * nt; renderer.toneMappingExposure = 0.8 - 0.08 * nt;
+ if (bloom) bloom.strength = 0.3 + 0.2 * nt; renderer.toneMappingExposure = EXPO - 0.1 * nt;
   if (pulse) { const p = (now - pulse.t0) / 700; const m = pulse.m; if (p >= 1) { m.position.y = m.userData.base; pulse = null; } else m.position.y = m.userData.base + Math.sin(p * Math.PI) * 0.35; }
   if (!host.offsetParent) { perf.t0 = 0; return; }
   adapt(now);

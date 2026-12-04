@@ -21,11 +21,41 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPr
 renderer.setPixelRatio(Math.min(devicePixelRatio, /iPhone|iPad|Android/.test(navigator.userAgent) ? 2.5 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.78;
+const EXPO = 0.78; renderer.toneMappingExposure = EXPO;
 host.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
 const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+/* ================= "Cycles look": roughness-aware glossy reflections on the baked surfaces =================
+   The lightmaps carry Cycles' diffuse light; this adds the specular half: a blurred room reflection,
+   Fresnel-weighted and tinted by the light that reaches each spot (so dark corners don't shine). */
+const CY_FRAG = `
+#ifdef USE_ENVMAP
+  #ifdef USE_LIGHTMAP
+    vec3 cyIrr = lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI;
+  #else
+    vec3 cyIrr = vec3(1.0);
+  #endif
+  float cyNdv = clamp(vCyNdv, 0.0, 1.0);
+  float cyF = uF0 + (1.0 - uF0) * pow(1.0 - cyNdv, 5.0);
+  vec3 cyEnv = textureCubeUV(envMap, vReflect, uRough).rgb;
+  outgoingLight += cyEnv * cyIrr * cyF * uSpecK;
+#endif`;
+function cyclesLook(m, src) {
+  if (m.envMap || !src) return;
+  const r = src.roughness ?? 0.6, met = src.metalness ?? 0;
+  if (r > 0.9 && met < 0.2) return;                       // fabrics, paper, plaster: stay matte
+  m.envMap = envTex;
+  const uni = { uRough: { value: Math.min(1, Math.max(0.06, r)) }, uF0: { value: 0.04 + 0.5 * met }, uSpecK: { value: (r < 0.4 ? 3.0 : 1.8) * (1 + met) } };
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (sh, rd) => { prev.call(m, sh, rd); Object.assign(sh.uniforms, uni);
+    sh.vertexShader = 'varying float vCyNdv;\n' + sh.vertexShader.replace('#include <envmap_vertex>', '#include <envmap_vertex>\n#ifdef USE_ENVMAP\n vCyNdv = abs(dot(normalize(-cameraToVertex), worldNormal));\n#endif');
+    sh.fragmentShader = 'uniform float uRough, uF0, uSpecK;\nvarying float vCyNdv;\n' + sh.fragmentShader
+      .replace('#include <envmap_pars_fragment>', '#include <envmap_pars_fragment>\n#include <cube_uv_reflection_fragment>')
+      .replace('#include <envmap_fragment>', CY_FRAG); };
+  m.customProgramCacheKey = () => prevKey() + '|cy';
+}
 
 
 // painted backdrop (bloom makes a transparent canvas go murky, so the gradient lives in the scene)
@@ -172,6 +202,7 @@ const ready = Promise.all(['S', 'F', 'P', 'S_n', 'F_n', 'P_n'].map(loadLM)).then
       const lm = lmTex[u.lm] || null;
       m = new THREE.MeshBasicMaterial({ color: src.color, map: src.map || null, lightMap: lm, lightMapIntensity: LM_INTENSITY });
       addNight(m, lmTex[u.lm + '_n']);
+      if (!u.gloss && !/^(P_armrod|P_head|P_cw|P_mirror)/.test(o.name)) cyclesLook(m, src);
       if (u.gloss) { m.envMap = envTex; m.reflectivity = o.name === 'P_mirror' ? 0.85 : 0.22; m.combine = THREE.MixOperation; }
       if (o.name.includes('_leaf') || o.name.startsWith('S_curtain')) m.side = THREE.DoubleSide;
       if (['P_armrod', 'P_head'].includes(o.name)) { m.color.set('#4a4a4a'); m.envMap = envTex; m.reflectivity = 0.35; m.combine = THREE.MixOperation; }
@@ -464,7 +495,7 @@ function loop() {
   tinted.forEach(m => m.color.lerpColors(m.userData.day, m.userData.night, nt)); paintBg(nt);
   hemi.intensity = 1.5 - 1.1 * nt; key.intensity = 1.4 * (1 - nt); lampPt.intensity = (10 + 8 * nt) * lamp.cur;
   if (halo) halo.material.opacity = (0.28 + 0.3 * nt) * lamp.cur + beat * 0.08;
- if (bloom) bloom.strength = 0.26 + 0.14 * nt; renderer.toneMappingExposure = 0.78 - 0.1 * nt;
+ if (bloom) bloom.strength = 0.26 + 0.14 * nt; renderer.toneMappingExposure = EXPO - 0.12 * nt;
   if (motes.geo) motes.pts.material.opacity = 0.55 * (1 - nt);
   const cb = 0.96 - 0.3 * nt; coverMats.forEach(m => m.color.setRGB(cb, cb * (1 - 0.04 * nt), cb * (1 - 0.1 * nt)));
   if (!host.offsetParent) { perf.t0 = 0; return; }
