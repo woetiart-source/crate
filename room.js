@@ -85,6 +85,24 @@ ctl.minZoom = 0.8; ctl.maxZoom = 8; ctl.screenSpacePanning = true;
 ctl.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 ctl.update();
 let view = 'home';
+const baseDir = VIEWS.home.dir.clone();
+/* phone: look around by tilting/turning the phone (gyro), not by dragging */
+const TILT = { on: false, yaw: 0, pitch: 0, ty: 0, tp: 0, b0: null, g0: null, a0: null };
+const COARSE = matchMedia('(pointer: coarse)').matches;
+if (COARSE) {
+  ctl.enableRotate = false; ctl.enablePan = false; ctl.enableZoom = false;
+  const wrap = d => ((d + 540) % 360) - 180;
+  window.addEventListener('deviceorientation', e => {
+    if (e.beta == null) return;
+    const a = e.alpha || 0; if (TILT.b0 === null) { TILT.b0 = e.beta; TILT.g0 = e.gamma; TILT.a0 = a; }
+    // the rest position slowly follows the phone, so whatever angle you hold it at becomes "straight on"
+    TILT.b0 += (e.beta - TILT.b0) * 0.004; TILT.g0 += (e.gamma - TILT.g0) * 0.004; TILT.a0 += wrap(a - TILT.a0) * 0.004;
+    const yaw = -wrap(a - TILT.a0) + (e.gamma - TILT.g0);           // turning + sideways tilt
+    TILT.ty = THREE.MathUtils.clamp(yaw, -28, 28); TILT.tp = THREE.MathUtils.clamp(e.beta - TILT.b0, -18, 18); TILT.on = true;
+  });
+  const ask = () => { const D = window.DeviceOrientationEvent; if (D && typeof D.requestPermission === 'function') D.requestPermission().catch(() => {}); };
+  window.addEventListener('touchend', ask, { once: true });
+}
 
 // multisampled buffers: post-processing otherwise drops the canvas antialiasing (jaggy edges on phones)
 // phones: draw straight to the (natively antialiased) canvas. The bloom pipeline (float buffers, blur passes) is what costs frame rate there
@@ -259,11 +277,12 @@ function buildLive() {
   const glowTex = tex(canvas(128, 128, g => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,160,70,.85)'); gr.addColorStop(0.35, 'rgba(255,120,40,.3)'); gr.addColorStop(1, 'rgba(255,110,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }));
   halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }));
   halo.scale.set(2.3, 2.3, 1); if (named.Lamp) { named.Lamp.getWorldPosition(halo.position); scene.add(halo); }
-  // dust motes in the window light
-  const pg = new THREE.BufferGeometry(); const N = 120, arr = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) { arr[i * 3] = -5.8 + rnd() * 4.5; arr[i * 3 + 1] = 0.5 + rnd() * 6; arr[i * 3 + 2] = -3 + rnd() * 4; motes.push(rnd() * 6.28); }
+  // dust motes floating through the room: soft round glints, catching window light by day and the lamp by night
+  const pg = new THREE.BufferGeometry(); const N = 200, arr = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { arr[i * 3] = -6 + rnd() * 11; arr[i * 3 + 1] = 0.4 + rnd() * 6.4; arr[i * 3 + 2] = -3.2 + rnd() * 5.5; motes.push(rnd() * 6.28); }
   pg.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-  motes.pts = new THREE.Points(pg, new THREE.PointsMaterial({ color: '#ffd9a0', size: 0.035, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(motes.pts); motes.geo = pg;
+  const moteTex = tex(canvas(64, 64, g => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.75)'); gr.addColorStop(0.6, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }));
+  motes.pts = new THREE.Points(pg, new THREE.PointsMaterial({ map: moteTex, color: '#ffdca8', size: 0.085, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); scene.add(motes.pts); motes.geo = pg;
   if (pending) { api.setData(pending); pending = null; }
 }
 const spineGeo = new RoundedBoxGeometry(0.026, 1.24, 1.22, 1, 0.008);
@@ -301,10 +320,10 @@ function popCubby(k) { const g = cubGroups[k]; if (g) g.userData.pop = performan
 /* ================= camera moves ================= */
 function flyTo(name, dur = 900) {
   const v = VIEWS[name]; if (!v) return; view = name;
-  const t0 = ctl.target.clone(), z0 = cam.zoom, off0 = cam.position.clone().sub(ctl.target).normalize();
+  const t0 = ctl.target.clone(), z0 = cam.zoom, off0 = COARSE ? baseDir.clone() : cam.position.clone().sub(ctl.target).normalize();
   return tween(dur, p => {
     ctl.target.lerpVectors(t0, v.target, p);
-    const dir = off0.clone().lerp(v.dir, p).normalize(); cam.position.copy(ctl.target).addScaledVector(dir, 40);
+    const dir = off0.clone().lerp(v.dir, p).normalize(); baseDir.copy(dir); cam.position.copy(ctl.target).addScaledVector(dir, 40);
     cam.zoom = z0 + (v.zoom - z0) * p; cam.updateProjectionMatrix();
   });
 }
@@ -484,7 +503,7 @@ function loop() {
   if (candleGlow) { const f = 0.85 + Math.sin(t * 9) * 0.06 + (Math.random() - 0.5) * 0.06; candleGlow.material.opacity = (0.55 + 0.4 * NIGHT.value) * f; candleGlow.scale.setScalar(0.62 * f + 0.25 * NIGHT.value); }
   updateNotes(t);
   sways.forEach((g, i) => { g.rotation.z = Math.sin(t * 0.8 + i) * 0.035; g.rotation.x = Math.cos(t * 0.6 + i) * 0.025; });
-  if (motes.geo) { const a = motes.geo.attributes.position; for (let i = 0; i < a.count; i++) { const ph = motes[i]; a.setY(i, a.getY(i) + Math.sin(t * 0.3 + ph) * 0.0015 + 0.0006); a.setX(i, a.getX(i) + Math.cos(t * 0.25 + ph) * 0.001); if (a.getY(i) > 6.6) a.setY(i, 0.4); } a.needsUpdate = true; }
+  if (motes.geo) { const a = motes.geo.attributes.position; for (let i = 0; i < a.count; i++) { const ph = motes[i]; a.setY(i, a.getY(i) + Math.sin(t * 0.3 + ph) * 0.002 + 0.0007); a.setX(i, a.getX(i) + Math.cos(t * 0.25 + ph) * 0.0018); a.setZ(i, a.getZ(i) + Math.sin(t * 0.21 + ph * 2) * 0.0012); if (a.getY(i) > 6.8) a.setY(i, 0.4); } a.needsUpdate = true; }
   cubGroups.forEach(g => { const inst = g.userData.inst; if (!inst || !g.userData.pop) return; const p = (now - g.userData.pop) / 900; const base = inst.userData.base;
     for (let i = 0; i < base.length; i++) { const q = Math.max(0, Math.min(1, p * 1.6 - i * 0.02)); const hop = Math.sin(q * Math.PI) * 0.18 * (1 - q * 0.3); tmpM.makeTranslation(0, hop, hop * 0.3); mo.multiplyMatrices(tmpM, base[i]); inst.setMatrixAt(i, mo); }
     inst.instanceMatrix.needsUpdate = true; if (p > 1.6) { g.userData.pop = 0; base.forEach((m, i) => inst.setMatrixAt(i, m)); inst.instanceMatrix.needsUpdate = true; } });
@@ -496,11 +515,17 @@ function loop() {
   hemi.intensity = 1.5 - 1.1 * nt; key.intensity = 1.4 * (1 - nt); lampPt.intensity = (10 + 8 * nt) * lamp.cur;
   if (halo) halo.material.opacity = (0.28 + 0.3 * nt) * lamp.cur + beat * 0.08;
  if (bloom) bloom.strength = 0.26 + 0.14 * nt; renderer.toneMappingExposure = EXPO - 0.12 * nt;
-  if (motes.geo) motes.pts.material.opacity = 0.55 * (1 - nt);
+  if (motes.geo) { motes.pts.material.size = 4.6 * renderer.getPixelRatio() * Math.sqrt(cam.zoom / 1.95); motes.pts.material.opacity = (0.75 - 0.25 * nt) * (0.85 + 0.15 * Math.sin(t * 0.7)); motes.pts.material.color.setRGB(1, 0.86 - 0.1 * nt, 0.66 - 0.18 * nt); }
   const cb = 0.96 - 0.3 * nt; coverMats.forEach(m => m.color.setRGB(cb, cb * (1 - 0.04 * nt), cb * (1 - 0.1 * nt)));
   if (!host.offsetParent) { perf.t0 = 0; return; }
   adapt(now);
-  ctl.update();
+  if (COARSE) {
+    const k = Math.min(1, dt * 5); TILT.yaw += (TILT.ty - TILT.yaw) * k; TILT.pitch += (TILT.tp - TILT.pitch) * k;
+    const d = baseDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(TILT.yaw * 0.9));
+    const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), d).normalize();
+    d.applyAxisAngle(right, THREE.MathUtils.degToRad(-TILT.pitch * 0.7)); if (d.y < 0.25) d.y = 0.25; d.normalize();
+    cam.position.copy(ctl.target).addScaledVector(d, 40); cam.lookAt(ctl.target);
+  } else ctl.update();
   ctl.target.x = THREE.MathUtils.clamp(ctl.target.x, -5, 5.5); ctl.target.y = THREE.MathUtils.clamp(ctl.target.y, 1, 7.5); ctl.target.z = THREE.MathUtils.clamp(ctl.target.z, -3, 3);
   composer ? composer.render() : renderer.render(scene, cam); placeLabels();
 }
