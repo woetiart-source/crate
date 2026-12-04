@@ -351,7 +351,7 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 
 <!-- KAMER -->
 <section class="view on" id="v-shelf">
-  <div class="top"><h1 id="shelfTitle">Mijn kamer</h1><div class="row" style="gap:8px"><button class="icon" id="timeBtn" aria-label="Licht: automatisch"></button><button class="icon" id="homeBtn" aria-label="Terug naar de platenkast">⌂</button><button class="pill" id="refreshBtn" aria-label="Synchroniseer met Discogs">↻ Sync</button></div></div>
+  <div class="top"><h1 id="shelfTitle">Mijn kamer</h1><div class="row" style="gap:8px"><button class="icon" id="timeBtn" aria-label="Licht: automatisch"></button><button class="icon" id="centerBtn" aria-label="Beeld centreren" style="font-size:21px">⌖</button><button class="icon" id="homeBtn" aria-label="Terug naar de platenkast">⌂</button><button class="pill" id="refreshBtn" aria-label="Synchroniseer met Discogs">↻ Sync</button></div></div>
   <div id="room"><div id="roomLabels"></div><div class="views" id="views"><button class="on" data-v="wide">Kamer</button><button data-v="home">Platenkast</button><button data-v="deck">Draaitafel</button></div><div id="roomLoad">Je kamer wordt geladen…</div></div>
   <div class="deckbar" id="deckbar"><div class="cv" id="deckCv"><div class="ph empty-cv"></div></div><div class="tx" id="deckTx"><b>Niks op de draaitafel</b><span>Tik op een vak en kies een plaat</span></div><div class="row" style="gap:6px"><button class="round lt" id="deckNext" aria-label="Volgende track">⏭</button><button class="round" id="deckPlay" aria-label="Afspelen">▶</button></div></div>
   <p class="hint">Tik op de platenspeler om in te zoomen · tik op een vak om te graven · draai met één vinger, knijp om te zoomen</p>
@@ -555,6 +555,7 @@ day:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="current
 night:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'};
 const TLB={auto:'Licht: automatisch',day:'Licht: dag',night:'Licht: avond'};
 function paintTime(){const m=R()?.timeMode||'auto';$('#timeBtn').innerHTML=TIC[m];$('#timeBtn').setAttribute('aria-label',TLB[m])}
+$('#centerBtn').onclick=()=>{R()?.recenter()};
 $('#timeBtn').onclick=()=>{if(!R())return;const order=['auto','day','night'];const m=order[(order.indexOf(R().timeMode)+1)%3];R().setTimeMode(m);paintTime();toast(m==='auto'?'Licht volgt de echte tijd in Amsterdam':m==='day'?'Altijd daglicht':'Altijd avondsfeer')};
 $('#homeBtn').onclick=()=>{R()?.wide();markView('wide')};
 function markView(v){$$('#views button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
