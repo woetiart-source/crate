@@ -79,21 +79,17 @@ select.field{flex:0 0 auto;width:auto}
 /* ---------- dig shelf ---------- */
 .dig{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .stage{position:relative;height:300px}
-.shelf{--s:186px;--t:13px;position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-user-select:none;user-select:none}
-.shelf::-webkit-scrollbar{display:none}
-.ring{position:sticky;left:0;flex:0 0 100%;height:100%;perspective:720px;perspective-origin:50% 46%;transform-style:preserve-3d;overflow:visible}
-.track{flex:0 0 auto;height:1px}
-.rec{position:absolute;left:50%;top:50%;width:var(--t);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--t) / -2);transform-style:preserve-3d;will-change:transform;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.shelf{--s:186px;--t:13px;position:absolute;inset:0;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;outline:none}
+.ring{position:absolute;inset:0;perspective:720px;perspective-origin:50% 46%;pointer-events:none}
+.rec{position:absolute;left:50%;top:50%;width:var(--t);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--t) / -2);transform-style:preserve-3d;will-change:transform;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent;contain:layout style}
 .rec .sp{position:absolute;inset:0;background:var(--edge,#ddd3c1);color:var(--spi,#1d1d1b);backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:7px 0 6px;overflow:hidden;border-radius:1px;
-  box-shadow:inset 1px 0 rgba(255,255,255,.22),inset -1px 0 rgba(0,0,0,.28),inset 0 0 0 100px rgba(0,0,0,var(--sh,0))}
+  box-shadow:inset 1px 0 rgba(255,255,255,.22),inset -1px 0 rgba(0,0,0,.28)}
 .rec .sp b{writing-mode:vertical-rl;font:600 8px/1 "Inter Tight",sans-serif;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:74%}
 .rec .sp small{writing-mode:vertical-rl;font:500 6.5px/1 "Inter Tight",sans-serif;opacity:.72;white-space:nowrap;overflow:hidden;max-height:22%}
 .rec .fc{position:absolute;top:0;width:var(--s);height:var(--s);backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;border-radius:2px;background:var(--bg3)}
+.rec .fc>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .rec .fc.r{left:100%;transform-origin:0 50%;transform:rotateY(90deg)}
 .rec .fc.l{right:100%;transform-origin:100% 50%;transform:rotateY(-90deg)}
-.rec .fc::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:rgba(10,12,8,var(--sh,0))}
-.rec .fc.r::after{background:linear-gradient(270deg,rgba(10,12,8,calc(var(--sh,0) + .22)),rgba(10,12,8,var(--sh,0)) 40%)}
-.rec .fc.l::after{background:linear-gradient(90deg,rgba(10,12,8,calc(var(--sh,0) + .22)),rgba(10,12,8,var(--sh,0)) 40%)}
 .ring.spines .rec .fc{display:none}
 .rec.picked .sp{box-shadow:0 0 0 2px #f2d23c,0 0 22px rgba(242,180,60,.7)}
 .smode{position:absolute;right:16px;top:4px;z-index:5;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--glass);border:1px solid var(--gline);color:var(--ink);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
@@ -350,7 +346,7 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 </style>
 <script>
 // always run the newest build: GitHub Pages caches index.html for ~10 minutes, so check a tiny version file
-(function(){var APPV='20261206a';function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(v){v=(v||'').trim();
+(function(){var APPV='20261206b';function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(v){v=(v||'').trim();
   if(v&&v!==APPV){var p=new URLSearchParams(location.search);if(p.get('v')===v)return;p.set('v',v);location.replace(location.pathname+'?'+p.toString()+location.hash)}}).catch(function(){})}
   chk();document.addEventListener('visibilitychange',function(){if(!document.hidden)chk()})})();
 </script>
@@ -620,68 +616,101 @@ function applyFilter(){
 }
 $('#q').addEventListener('input',e=>{S.q=e.target.value;clearTimeout(S.qt);S.qt=setTimeout(applyFilter,180)});
 $('#sort').value=S.sort;$('#sort').addEventListener('change',e=>{S.sort=e.target.value;store.set('sort',S.sort);applyFilter()});
-/* ---- the shelf: a curved wall of spines that fans open into sleeves (pinch or the toggle) ---- */
-const SH={m:store.get('shelfMode',1)?1:0,W:0,H:0,s:0,t:0,shown:new Set(),touch:false,anim:0};
+/* ---- the shelf: a curved drum of spines that fans open into sleeves (pinch or the toggle) ----
+   Own drag + momentum instead of native scrolling, so position and 3D pose are always set in the same frame. */
+const SH={m:store.get('shelfMode',1)?1:0,W:0,H:0,s:0,t:0,x:0,v:0,shown:new Set(),anim:0,run:0,target:null,moved:false};
 function shelfDims(){const sh=$('#shelf');SH.W=sh.clientWidth;SH.H=sh.clientHeight;if(!SH.W)return;
   SH.s=Math.round(Math.min(SH.H*.6,SH.W*.42,250));SH.t=Math.max(10,Math.round(SH.s*.068));
   sh.style.setProperty('--s',SH.s+'px');sh.style.setProperty('--t',SH.t+'px')}
 const lerp=(a,b,k)=>a+(b-a)*k;
 function pitch(){if(!SH.t)shelfDims();return lerp(SH.t+1.5,SH.s*.22,SH.m)||14}
-function setTrack(){const t=$('#shelfTrack');if(t)t.style.width=Math.max(0,(S.list.length-1)*pitch())+'px'}
 function inkFor(c){let l=.5,m;if((m=/rgb\((\d+),\s*(\d+),\s*(\d+)/.exec(c)))l=(.299*m[1]+.587*m[2]+.114*m[3])/255;else if((m=/hsl\([^)]*?(\d+)%\s*\)$/.exec(c)))l=m[1]/100;return l>.58?'#1d1d1b':'#f4efe4'}
-function buildRec(e,i){if(e.dataset.b)return;e.dataset.b=1;const r=S.list[i],cv=cvHTML(r).replace(' loading="lazy"','');
-  e.innerHTML=`<div class="sp"><b>${esc(r.artist)} &bull; ${esc(r.title)}</b><small>${esc(r.catno||r.year||'')}</small></div><div class="fc r cv">${cv}</div><div class="fc l">${cv}</div>`;
-  const [a]=pal(r);e.style.setProperty('--edge',a);e.style.setProperty('--spi',inkFor(a));e.dataset.tinted=1;
+/* small, evenly sized sleeve images: decode fast and keep the GPU light */
+function sleeveSrc(r){const u=r.cover||r.thumb;if(!u||/spacer\.gif/.test(u))return '';return `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=360&h=360&fit=cover&output=webp&q=78`}
+function buildRec(e,i){if(e.dataset.b)return;e.dataset.b=1;const r=S.list[i],[a,b]=pal(r),src=sleeveSrc(r),orig=esc(r.cover||r.thumb||'');
+  const face=src?`<img src="${esc(src)}" alt="" decoding="async" referrerpolicy="no-referrer" draggable="false" onerror="if(this.dataset.f){this.remove()}else{this.dataset.f=1;this.src='${orig}'}">`:'';
+  const ph=`<div class="ph" style="background:linear-gradient(135deg,${a},${b})">${esc(r.title)}<small>${esc(r.artist)}</small></div>`;
+  e.innerHTML=`<div class="sp"><b>${esc(r.artist)} &bull; ${esc(r.title)}</b><small>${esc(r.catno||r.year||'')}</small></div><div class="fc r">${ph}${face}</div><div class="fc l">${ph}${face}</div>`;
+  e.style.setProperty('--edge',a);e.style.setProperty('--spi',inkFor(a));e.dataset.tinted=1;
   const u=r.thumb||r.cover;if(u&&!/spacer\.gif/.test(u))edgeColor(u).then(c=>{if(c){e.style.setProperty('--edge',c);e.style.setProperty('--spi',inkFor(c))}})}
 function paintMode(){$('#smode').innerHTML=SH.m>.5?'<svg viewBox="0 0 24 24"><path d="M6 4v16M10 4v16M14 4v16M18 4v16"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 6l5 12M9 5l4 14M15 5l-4 14M20 6l-5 12"/></svg>'}
 function renderShelf(){
-  const sh=$('#shelf');SH.shown.clear();
+  const sh=$('#shelf');SH.shown.clear();stopRun();
   if(!S.list.length){sh.innerHTML='';S.recs=[];$('#nowInfo').innerHTML=`<div class="empty">${S.user?'Niks gevonden met deze filters.':'Koppel je Discogs bij Profiel, of probeer de demo.'}</div>`;$('#countInfo').textContent='';return}
-  sh.innerHTML=`<div class="ring" id="ring">${S.list.map((r,i)=>`<div class="rec" role="button" data-i="${i}" aria-label="${esc(r.artist+' – '+r.title)}" style="display:none"></div>`).join('')}</div><div class="track" id="shelfTrack"></div>`;
-  S.recs=[...$('#ring').children];sh.scrollLeft=0;S.center=-1;setTrack();paintMode();
+  sh.innerHTML=`<div class="ring" id="ring">${S.list.map((r,i)=>`<div class="rec" role="button" data-i="${i}" aria-label="${esc(r.artist+' – '+r.title)}" style="display:none"></div>`).join('')}</div>`;
+  S.recs=[...$('#ring').children];SH.x=0;SH.v=0;S.center=-1;paintMode();
   requestAnimationFrame(layout);
   $('#countInfo').textContent=`${S.list.length} ${S.list.length===1?'plaat':'platen'} · knijp om te wisselen tussen ruggen en hoezen`;
 }
 function layout(){
   const sh=$('#shelf');if(!S.recs||!S.recs.length)return;
-  if(sh.clientWidth!==SH.W||sh.clientHeight!==SH.H){shelfDims();setTrack()}if(!SH.W)return;
-  const m=SH.m,p=pitch(),x=sh.scrollLeft/p,c=Math.round(x),hw=SH.W/2,n=S.recs.length;
-  $('#ring')?.classList.toggle('spines',m<.03);const gap=SH.s*.4*m,A=40*m,R=Math.ceil((hw+SH.s*.6*m)/p)+6,S2=SH.s/2;
+  if(sh.clientWidth!==SH.W||sh.clientHeight!==SH.H)shelfDims();if(!SH.W)return;
+  const m=SH.m,p=pitch(),x=SH.x,c=Math.round(x),hw=SH.W/2,n=S.recs.length;
+  const ring=$('#ring'),sp=m<.03;if(ring&&ring._sp!==sp){ring._sp=sp;ring.classList.toggle('spines',sp)}
+  const gap=SH.s*.4*m,A=40*m,R=Math.ceil((hw+SH.s*.6*m)/p)+4,S2=SH.s/2,keep=R+10;
   const lo=Math.max(0,c-R),hi=Math.min(n-1,c+R),now=new Set();
   for(let i=lo;i<=hi;i++){const e=S.recs[i],d=i-x;buildRec(e,i);
     // centre record turns all the way round so its sleeve faces you; neighbours lean away from it
     const near=Math.exp(-Math.pow(d/.38,2)),sg=d<0?-1:1,phi=-sg*(A+(90*m-A)*near);
     const u0=d*p+gap*Math.tanh(d*2.4),cen=S2*Math.sin(phi*Math.PI/180)*Math.max(0,1-Math.abs(d));
-    const u=u0+cen,q=Math.max(-1.4,Math.min(1.4,u0/hw));
+    const q=Math.max(-1.4,Math.min(1.4,u0/hw));
     // outward curve: the ends of the shelf fall back and turn away, like a drum
     const z=-lerp(70,46,m)*q*q+m*near*24,ry=lerp(30,14,m)*q;
-    e.style.transform=`translate3d(${u.toFixed(1)}px,0,${z.toFixed(1)}px) rotateY(${(ry+phi).toFixed(2)}deg)`;
-    e.style.zIndex=Math.abs(d)<.5?1000:100+Math.round(Math.abs(d)*10);e.style.setProperty('--sh',(m*near>.5?0:Math.min(.5,Math.abs(q)*.32+(m*Math.min(1,Math.abs(d))*.12))).toFixed(2));
-    if(!SH.shown.has(i))e.style.display='';now.add(i)}
-  SH.shown.forEach(i=>{if(!now.has(i)&&S.recs[i])S.recs[i].style.display='none'});SH.shown=now;
+    e.style.transform=`translate3d(${(u0+cen).toFixed(1)}px,0,${z.toFixed(1)}px) rotateY(${(ry+phi).toFixed(1)}deg)`;
+    const zi=Math.abs(d)<.5?999:100+Math.round(Math.abs(d)*4);if(e._z!==zi){e._z=zi;e.style.zIndex=zi}
+    if(e._hid!==false){e._hid=false;e.style.display=''}now.add(i)}
+  // hide far-away records with some slack, so nothing pops in or out at the edges
+  SH.shown.forEach(i=>{if(!now.has(i)&&Math.abs(i-c)>keep&&S.recs[i]){S.recs[i].style.display='none';S.recs[i]._hid=true}else now.add(i)});SH.shown=now;
   const cc=Math.max(0,Math.min(n-1,c));
   if(cc!==S.center){S.center=cc;const r=S.list[S.center];if(r)$('#nowInfo').innerHTML=`<b>${esc(r.title)}</b><span>${esc(r.artist)}${r.year?' · '+r.year:''}${r.label?' · '+esc(r.label):''}</span>`}
 }
+/* physics: momentum with friction, then a soft spring onto the nearest record */
+const maxX=()=>Math.max(0,S.list.length-1);
+function stopRun(){cancelAnimationFrame(SH.run);SH.run=0;SH.target=null}
+function kick(){if(!SH.run){SH.last=performance.now();SH.run=requestAnimationFrame(tick)}}
+function tick(t){const dt=Math.min(.05,(t-SH.last)/1000)||.016;SH.last=t;SH.run=0;
+  if(SH.drag){layout();return}
+  const mx=maxX();let tgt=SH.target;
+  if(tgt==null){ // free glide
+    SH.x+=SH.v*dt;SH.v*=Math.pow(SH.m>.5?.04:.12,dt);
+    if(SH.x<0||SH.x>mx){SH.v*=Math.pow(.0005,dt);}
+    if(Math.abs(SH.v)<(SH.m>.5?2.2:5)||SH.x<-.3||SH.x>mx+.3){tgt=SH.target=Math.max(0,Math.min(mx,Math.round(SH.x+SH.v*.12)))}
+  }
+  if(tgt!=null){const k=SH.m>.5?150:110,cdamp=2*Math.sqrt(k)*.95;SH.v+=(-(SH.x-tgt)*k-SH.v*cdamp)*dt;SH.x+=SH.v*dt;
+    if(Math.abs(SH.x-tgt)<.002&&Math.abs(SH.v)<.02){SH.x=tgt;SH.v=0;SH.target=null;layout();return}}
+  layout();SH.run=requestAnimationFrame(tick)}
+function goTo(i){i=Math.max(0,Math.min(maxX(),i));SH.target=i;kick()}
+function setX(x){stopRun();SH.x=x;SH.v=0;layout()}
 /* switch spines <-> sleeves while keeping the same record in the middle */
-function setMode(m,x){const sh=$('#shelf');if(x==null)x=sh.scrollLeft/pitch();SH.m=m;setTrack();sh.scrollLeft=x*pitch();layout()}
-function animMode(to){cancelAnimationFrame(SH.anim);const sh=$('#shelf'),x=sh.scrollLeft/pitch(),from=SH.m,t0=performance.now(),D=520;
-  const xt=to>.5?Math.round(x):x;
-  const step=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);setMode(lerp(from,to,e),lerp(x,xt,e));if(k<1)SH.anim=requestAnimationFrame(step);else{store.set('shelfMode',to);paintMode()}};
+function setMode(m){SH.m=m;layout()}
+function animMode(to){cancelAnimationFrame(SH.anim);const from=SH.m,t0=performance.now(),D=520;
+  if(to>.5)goTo(Math.round(SH.x));
+  const step=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);setMode(lerp(from,to,e));if(k<1)SH.anim=requestAnimationFrame(step);else{store.set('shelfMode',to);paintMode()}};
   SH.anim=requestAnimationFrame(step)}
 $('#smode').onclick=()=>animMode(SH.m>.5?0:1);
-(()=>{const st=$('#shelf');let d0=0,m0=0,x0=0;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
-  st.addEventListener('touchstart',e=>{SH.touch=true;if(e.touches.length===2){cancelAnimationFrame(SH.anim);d0=dist(e.touches);m0=SH.m;x0=st.scrollLeft/pitch()}},{passive:true});
-  st.addEventListener('touchmove',e=>{if(e.touches.length!==2||!d0)return;e.preventDefault();setMode(Math.max(0,Math.min(1,m0+Math.log2(dist(e.touches)/d0)*1.6)),x0)},{passive:false});
-  st.addEventListener('touchend',e=>{if(e.touches.length)return;SH.touch=false;if(d0){d0=0;animMode(SH.m>.5?1:0)}else snapSoon()},{passive:true});
-  // trackpad / ctrl+wheel pinch on desktop
-  st.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();cancelAnimationFrame(SH.anim);setMode(Math.max(0,Math.min(1,SH.m-e.deltaY*.01)));clearTimeout(SH.wt);SH.wt=setTimeout(()=>animMode(SH.m>.5?1:0),160)},{passive:false});
-  addEventListener('resize',()=>{if(S.view==='spin'){const x=st.scrollLeft/pitch();shelfDims();setTrack();st.scrollLeft=x*pitch();layout()}});
+(()=>{const st=$('#shelf'),pts=new Map();let d0=0,m0=0,sx=0,x0=0,lastX=0,lastT=0,axis=null,sy=0;
+  const dist=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+  st.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===2){SH.drag=false;axis='pinch';cancelAnimationFrame(SH.anim);d0=dist();m0=SH.m;return}
+    if(pts.size>2)return;stopRun();SH.drag=true;SH.moved=false;axis=null;sx=lastX=e.clientX;sy=e.clientY;x0=SH.x;lastT=performance.now();SH.v=0;SH.vs=[]});
+  st.addEventListener('pointermove',e=>{const pt=pts.get(e.pointerId);if(!pt)return;pt.x=e.clientX;pt.y=e.clientY;
+    if(axis==='pinch'&&pts.size===2){setMode(Math.max(0,Math.min(1,m0+Math.log2(dist()/d0)*1.6)));return}
+    if(!SH.drag)return;const dx=e.clientX-sx,dy=e.clientY-sy;
+    if(!axis){if(Math.abs(dx)<6&&Math.abs(dy)<6)return;axis=Math.abs(dx)>Math.abs(dy)?'x':'y';if(axis==='y'){SH.drag=false;pts.delete(e.pointerId);kick();return}try{st.setPointerCapture(e.pointerId)}catch(_){}}
+    SH.moved=true;const p=pitch(),mx=maxX();let x=x0-dx/p;if(x<0)x=x*.35;else if(x>mx)x=mx+(x-mx)*.35;SH.x=x;
+    const t=performance.now();if(t>lastT){SH.vs.push([t,-(e.clientX-lastX)/p/((t-lastT)/1000)]);if(SH.vs.length>5)SH.vs.shift()}lastX=e.clientX;lastT=t;
+    if(!SH.run)SH.run=requestAnimationFrame(t2=>{SH.run=0;layout()})});
+  const end=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);
+    if(axis==='pinch'){if(pts.size===0){axis=null;animMode(SH.m>.5?1:0)}return}
+    if(!SH.drag)return;SH.drag=false;const t=performance.now(),vs=(SH.vs||[]).filter(v=>t-v[0]<90);
+    SH.v=vs.length?vs.reduce((a,v)=>a+v[1],0)/vs.length:0;SH.v=Math.max(-60,Math.min(60,SH.v));SH.target=null;kick()};
+  st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);
+  // trackpad: horizontal two-finger swipe scrolls, ctrl+wheel (pinch) switches mode
+  st.addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();cancelAnimationFrame(SH.anim);setMode(Math.max(0,Math.min(1,SH.m-e.deltaY*.01)));clearTimeout(SH.wt);SH.wt=setTimeout(()=>animMode(SH.m>.5?1:0),160);return}
+    if(Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;e.preventDefault();stopRun();SH.x=Math.max(-.3,Math.min(maxX()+.3,SH.x+e.deltaX/pitch()));layout();clearTimeout(SH.wt2);SH.wt2=setTimeout(()=>{SH.v=0;goTo(Math.round(SH.x))},140)},{passive:false});
+  addEventListener('resize',()=>{if(S.view==='spin'){shelfDims();layout()}});
 })();
-/* in sleeve mode, settle on a record once scrolling stops */
-function snapSoon(){clearTimeout(SH.snap);SH.snap=setTimeout(()=>{if(SH.touch||SH.m<.5||rolling)return;const sh=$('#shelf'),p=pitch(),x=sh.scrollLeft/p;if(Math.abs(x-Math.round(x))>.03)sh.scrollTo({left:Math.round(x)*p,behavior:'smooth'})},150)}
-let raf=0;$('#shelf').addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;layout()});snapSoon()},{passive:true});
-function goTo(i){i=Math.max(0,Math.min(S.list.length-1,i));$('#shelf').scrollTo({left:i*pitch(),behavior:'smooth'})}
-$('#shelf').addEventListener('click',e=>{const b=e.target.closest('.rec');if(!b)return;const i=+b.dataset.i;if(i===S.center)putOnDeck(S.list[i],b.querySelector('.cv'));else goTo(i)});
+$('#shelf').addEventListener('click',e=>{if(SH.moved){SH.moved=false;return}const b=e.target.closest('.rec');if(!b)return;const i=+b.dataset.i;if(i===S.center&&Math.abs(SH.x-i)<.2)putOnDeck(S.list[i]);else goTo(i)});
 $('#prevBtn').onclick=()=>goTo(S.center-1);$('#nextBtn').onclick=()=>goTo(S.center+1);
 $('#openBtn').onclick=()=>S.list[S.center]&&openRelease(S.list[S.center]);
 $('#putBtn').onclick=()=>{const r=S.list[S.center];if(r)putOnDeck(r,S.recs[S.center]?.querySelector('.cv'))};
@@ -873,7 +902,7 @@ function storeSlots(){const pf=prefs();const ts=[...pf.styles,...tasteStyles().m
   return ts.slice(0,6).map(g=>({genre:g,recs:S.coll.filter(r=>(r.styles||[]).includes(g)||(r.genres||[]).includes(g)).slice(0,8).map(roomRec)}))}
 function feedStore(){if(!ST())return;S.storeSlots=storeSlots();ST().setData(S.storeSlots)}
 function ensureStore(){if(ST()){return}if(storeLoading)return;storeLoading=true;
-  import('./store.js?v=20261206a').catch(()=>{const l=$('#storeLoad');if(l)l.textContent='De winkel laden lukt niet. Kies hierboven een genre.'})}
+  import('./store.js?v=20261206b').catch(()=>{const l=$('#storeLoad');if(l)l.textContent='De winkel laden lukt niet. Kies hierboven een genre.'})}
 window.addEventListener('storeready',()=>{feedStore();ST().on.pick=k=>openBin(k)});
 function setDig(mode){$('#v-swipe').dataset.dig=mode;S.dig=mode;
   if(mode==='store'){if(P.rec&&S.sdeck.includes(P.rec))P.a.pause();ST()&&ST().overview()}}
@@ -969,7 +998,7 @@ let scan=null;
 function validCode(c){if(/^\d{6,7}$/.test(c))return true;if(!/^(\d{8}|\d{12,13})$/.test(c))return false;const d=c.split('').map(Number),k=d.pop();let t=0;d.reverse().forEach((x,i)=>t+=x*(i%2?1:3));return (10-t%10)%10===k}
 async function getDetector(){const F=['ean_13','ean_8','upc_a','upc_e'];
   if('BarcodeDetector' in window){try{const sup=await BarcodeDetector.getSupportedFormats();if(sup.includes('ean_13'))return new BarcodeDetector({formats:F})}catch(e){}}
-  const m=await import('./scanlib.js?v=20261206a');return new m.BarcodeDetector({formats:F})}
+  const m=await import('./scanlib.js?v=20261206b');return new m.BarcodeDetector({formats:F})}
 function stopScan(){if(!scan)return;clearTimeout(scan.t);scan.stream.getTracks().forEach(t=>t.stop());scan=null;$('#reader').innerHTML='';$('#reader').classList.remove('on');$('#camBtn').textContent='Start camera'}
 async function startScan(){const b=$('#camBtn'),box=$('#reader');b.disabled=true;b.textContent='Camera starten…';
   try{const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}});
@@ -1052,11 +1081,10 @@ async function spinOfTheDay(){if(rolling||!S.list.length)return;rolling=true;con
   const sh=$('#shelf'),n=S.list.length,p=pitch();
   // about 2,5 seconds: ~20 quick ticks that slow down, landing on a random record
   const start=Math.max(0,S.center),steps=18+(Math.random()*8|0)+(n<4?n:0),target=(start+steps+(Math.random()*n|0))%n;let walk=(target-start+n)%n;if(walk<steps)walk+=Math.ceil((steps-walk)/n)*n;const total=steps,jump=walk-steps;
-  sh.style.scrollSnapType='none';
-  for(let k=1;k<=total;k++){const i=(start+jump+k)%n;sh.scrollLeft=i*p;layout();
+    for(let k=1;k<=total;k++){const i=(start+jump+k)%n;setX(i);
     const t=k/total;tickSound(520+260*(1-t));if(k%3===0&&navigator.vibrate)navigator.vibrate(6);
     await new Promise(r=>setTimeout(r,30+Math.pow(t,3)*230))}
-  sh.style.scrollSnapType='';rolling=false;btn.classList.remove('rolling');
+  rolling=false;btn.classList.remove('rolling');
   const r=S.list[target];const el=S.recs[target];el&&el.classList.add('picked');navigator.vibrate&&navigator.vibrate([20,40,30]);tickSound(880);
   store.set('sotd',{d:new Date().toDateString(),title:r.title,artist:r.artist});
   $('#sotdCard').innerHTML=`<div class="sc"><div><small>Spin of the day</small><b>${esc(r.title)}</b><span class="mute small">${esc(r.artist)}</span></div><div class="acts"><button class="btn" id="sotdPut">Draaien</button><button class="btn ghost" id="sotdAgain" aria-label="Nog een keer">↻</button></div></div>`;
@@ -1137,6 +1165,6 @@ boot();
 }
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="room.js?v=20261206a"></script>
+<script type="module" src="room.js?v=20261206b"></script>
 </body>
 </html>
