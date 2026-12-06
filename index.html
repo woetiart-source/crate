@@ -646,13 +646,17 @@ function layout(){
   const sh=$('#shelf');if(!S.recs||!S.recs.length)return;
   if(sh.clientWidth!==SH.W||sh.clientHeight!==SH.H){shelfDims();setTrack()}if(!SH.W)return;
   const m=SH.m,p=pitch(),x=sh.scrollLeft/p,c=Math.round(x),hw=SH.W/2,n=S.recs.length;
-  $('#ring')?.classList.toggle('spines',m<.03);const gap=SH.s*.3*m,A=40*m,R=Math.ceil((hw+SH.s*.6*m)/p)+3;
+  $('#ring')?.classList.toggle('spines',m<.03);const gap=SH.s*.4*m,A=40*m,R=Math.ceil((hw+SH.s*.6*m)/p)+6,S2=SH.s/2;
   const lo=Math.max(0,c-R),hi=Math.min(n-1,c+R),now=new Set();
   for(let i=lo;i<=hi;i++){const e=S.recs[i],d=i-x;buildRec(e,i);
-    const u=d*p+gap*Math.tanh(d*2.4),q=Math.max(-1.4,Math.min(1.4,u/hw));
-    const z=lerp(58,34,m)*q*q,ry=-lerp(26,8,m)*q,phi=-A*Math.tanh(d*1.9);
+    // centre record turns all the way round so its sleeve faces you; neighbours lean away from it
+    const near=Math.exp(-Math.pow(d/.38,2)),sg=d<0?-1:1,phi=-sg*(A+(90*m-A)*near);
+    const u0=d*p+gap*Math.tanh(d*2.4),cen=S2*Math.sin(phi*Math.PI/180)*Math.max(0,1-Math.abs(d));
+    const u=u0+cen,q=Math.max(-1.4,Math.min(1.4,u0/hw));
+    // outward curve: the ends of the shelf fall back and turn away, like a drum
+    const z=-lerp(70,46,m)*q*q+m*near*24,ry=lerp(30,14,m)*q;
     e.style.transform=`translate3d(${u.toFixed(1)}px,0,${z.toFixed(1)}px) rotateY(${(ry+phi).toFixed(2)}deg)`;
-    e.style.zIndex=100+Math.round(Math.abs(d)*10);e.style.setProperty('--sh',Math.min(.5,Math.abs(q)*.32+(m*Math.min(1,Math.abs(d))*.12)).toFixed(2));
+    e.style.zIndex=Math.abs(d)<.5?1000:100+Math.round(Math.abs(d)*10);e.style.setProperty('--sh',(m*near>.5?0:Math.min(.5,Math.abs(q)*.32+(m*Math.min(1,Math.abs(d))*.12))).toFixed(2));
     if(!SH.shown.has(i))e.style.display='';now.add(i)}
   SH.shown.forEach(i=>{if(!now.has(i)&&S.recs[i])S.recs[i].style.display='none'});SH.shown=now;
   const cc=Math.max(0,Math.min(n-1,c));
