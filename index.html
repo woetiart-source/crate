@@ -79,12 +79,25 @@ select.field{flex:0 0 auto;width:auto}
 /* ---------- dig shelf ---------- */
 .dig{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .stage{position:relative;height:300px}
-.shelf{--w:180px;--m:-58px;position:absolute;inset:0;display:flex;align-items:center;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;perspective:1100px;perspective-origin:50% 45%;padding:0 calc(50% - var(--w)/2 - var(--m));scrollbar-width:none;overscroll-behavior-x:contain}
+.shelf{--s:186px;--t:13px;position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-user-select:none;user-select:none}
 .shelf::-webkit-scrollbar{display:none}
-.rec{backface-visibility:hidden;-webkit-backface-visibility:hidden;flex:0 0 var(--w);height:var(--w);margin:0 var(--m);scroll-snap-align:center;position:relative;transform-style:flat;will-change:transform;isolation:isolate}
-.rec .cv{position:absolute;inset:0;border-radius:3px;overflow:hidden;box-shadow:0 16px 26px rgba(10,14,8,.45);background:var(--bg3)}
-.rec .cv::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,12,8,var(--sh,0)),transparent 70%)}
-.rec.r .cv::after{background:linear-gradient(270deg,rgba(10,12,8,var(--sh,0)),transparent 70%)}
+.ring{position:sticky;left:0;flex:0 0 100%;height:100%;perspective:720px;perspective-origin:50% 46%;transform-style:preserve-3d;overflow:visible}
+.track{flex:0 0 auto;height:1px}
+.rec{position:absolute;left:50%;top:50%;width:var(--t);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--t) / -2);transform-style:preserve-3d;will-change:transform;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rec .sp{position:absolute;inset:0;background:var(--edge,#ddd3c1);color:var(--spi,#1d1d1b);backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:7px 0 6px;overflow:hidden;border-radius:1px;
+  box-shadow:inset 1px 0 rgba(255,255,255,.22),inset -1px 0 rgba(0,0,0,.28),inset 0 0 0 100px rgba(0,0,0,var(--sh,0))}
+.rec .sp b{writing-mode:vertical-rl;font:600 8px/1 "Inter Tight",sans-serif;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:74%}
+.rec .sp small{writing-mode:vertical-rl;font:500 6.5px/1 "Inter Tight",sans-serif;opacity:.72;white-space:nowrap;overflow:hidden;max-height:22%}
+.rec .fc{position:absolute;top:0;width:var(--s);height:var(--s);backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;border-radius:2px;background:var(--bg3)}
+.rec .fc.r{left:100%;transform-origin:0 50%;transform:rotateY(90deg)}
+.rec .fc.l{right:100%;transform-origin:100% 50%;transform:rotateY(-90deg)}
+.rec .fc::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:rgba(10,12,8,var(--sh,0))}
+.rec .fc.r::after{background:linear-gradient(270deg,rgba(10,12,8,calc(var(--sh,0) + .22)),rgba(10,12,8,var(--sh,0)) 40%)}
+.rec .fc.l::after{background:linear-gradient(90deg,rgba(10,12,8,calc(var(--sh,0) + .22)),rgba(10,12,8,var(--sh,0)) 40%)}
+.ring.spines .rec .fc{display:none}
+.rec.picked .sp{box-shadow:0 0 0 2px #f2d23c,0 0 22px rgba(242,180,60,.7)}
+.smode{position:absolute;right:16px;top:4px;z-index:5;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--glass);border:1px solid var(--gline);color:var(--ink);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.smode svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cv img{width:100%;height:100%;object-fit:cover;display:block}
 .ph{width:100%;height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding:10px;font:800 13px/1.1 Syne,sans-serif;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.3)}
 .ph small{font:500 11px "Inter Tight",sans-serif;opacity:.9;margin-top:4px}
@@ -255,7 +268,7 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 .sbtns button{background:var(--glass2);color:var(--ink);border:1px solid var(--gline);box-shadow:0 10px 24px var(--shadow)}
 .scrim{background:rgba(20,16,10,.25)}
 #crate{border-radius:22px;margin:4px 14px 0;box-shadow:0 18px 40px var(--shadow)}
-.rec .cv,.pick .cv{box-shadow:0 14px 26px var(--shadow)}
+.pick .cv{box-shadow:0 14px 26px var(--shadow)}
 #sinfo .why{color:inherit;opacity:.75}
 #sinfo .tag,.tag{background:var(--glass2);color:var(--ink);border:1px solid var(--gline)}
 .empty-cv{background:repeating-radial-gradient(circle,#1a1a1a 0 2px,#2a2a2a 2px 4px)!important}
@@ -265,9 +278,6 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 .rec .cv::before,.rcard .cv::before,.lp .cv::before,.pick .cv::before,.hero .cv::before,.grid .cv::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;
   background:var(--sheen),radial-gradient(circle at 50% 50%,transparent 37%,rgba(255,255,255,.07) 38.5%,transparent 40%,transparent 45%,rgba(0,0,0,.06) 46%,transparent 47.5%);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),inset -2px -2px 0 rgba(0,0,0,.18),inset 2px 2px 0 rgba(255,255,255,.12)}
-.rec::after{content:"";position:absolute;top:1px;bottom:1px;right:-9px;width:9px;opacity:var(--ea,1);border-radius:0 2px 2px 0;
-  background:linear-gradient(90deg,rgba(0,0,0,.28),rgba(255,255,255,.08) 45%,rgba(0,0,0,.18)),var(--edge,#ddd3c1);box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
-.rec.r::after{right:auto;left:-9px;border-radius:2px 0 0 2px;background:linear-gradient(270deg,rgba(0,0,0,.28),rgba(255,255,255,.08) 45%,rgba(0,0,0,.18)),var(--edge,#ddd3c1)}
 .rcard::after{content:"";position:absolute;left:1px;right:1px;top:-1px;height:6px;transform-origin:50% 0;transform:rotateX(-90deg);
   background:linear-gradient(90deg,rgba(0,0,0,.12),rgba(255,255,255,.18) 30%,rgba(0,0,0,.12)),var(--edge,#ddd3c1);box-shadow:inset 0 0 0 1px rgba(0,0,0,.16)}
 .lp{position:relative;aspect-ratio:1;transform:perspective(600px) rotateY(-9deg) rotateX(3deg);transform-style:preserve-3d;transition:transform .3s}
@@ -286,7 +296,7 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 .samp i{display:block;height:4px;border-radius:4px;background:var(--line);overflow:hidden;margin-bottom:6px}
 .samp i b{display:block;height:100%;width:0;background:var(--acc)}
 .samp span{display:block;font-size:11.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(min-width:760px){.shelf{--w:220px;--m:-72px}.stage{height:360px}}
+@media(min-width:760px){.stage{height:380px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
 
 #storeWrap{position:relative;margin:4px 14px 0;border-radius:22px;overflow:hidden;height:min(62vh,600px);min-height:340px;transition:height .55s cubic-bezier(.2,.8,.2,1),min-height .55s;box-shadow:0 18px 40px var(--shadow);background:radial-gradient(120% 90% at 50% 40%,rgba(255,240,215,.35),transparent 70%)}
@@ -327,7 +337,6 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 .btn.sotd .dice{display:inline-block;font-size:18px;transition:transform .3s}
 .btn.sotd.rolling .dice{animation:dice .45s linear infinite}
 @keyframes dice{to{transform:rotate(360deg)}}
-.rec.picked .cv{box-shadow:0 0 0 3px #f2d23c,0 18px 40px rgba(242,180,60,.55)!important}
 #sotdCard{margin:6px 18px 0}
 #sotdCard .sc{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--glass2);border:1px solid var(--gline);box-shadow:0 10px 28px var(--shadow);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
 #sotdCard small{display:block;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--mute)}
@@ -341,7 +350,7 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
 </style>
 <script>
 // always run the newest build: GitHub Pages caches index.html for ~10 minutes, so check a tiny version file
-(function(){var APPV='20261204a';function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(v){v=(v||'').trim();
+(function(){var APPV='20261206a';function chk(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(v){v=(v||'').trim();
   if(v&&v!==APPV){var p=new URLSearchParams(location.search);if(p.get('v')===v)return;p.set('v',v);location.replace(location.pathname+'?'+p.toString()+location.hash)}}).catch(function(){})}
   chk();document.addEventListener('visibilitychange',function(){if(!document.hidden)chk()})})();
 </script>
@@ -367,7 +376,7 @@ html,body{background:radial-gradient(130% 85% at 50% 22%,var(--g1) 0%,var(--g2) 
     <div class="chips" id="srcChips"></div>
     <div class="srch"><input id="q" type="search" placeholder="Zoek artiest, titel, label…" autocomplete="off"></div>
     <div class="pad" style="padding-top:2px"><button class="btn sotd" id="sotdBtn"><span class="dice">🎲</span> Spin of the day</button></div>
-    <div class="stage"><div class="shelf" id="shelf" tabindex="0" aria-label="Platen in dit vak"></div></div>
+    <div class="stage"><div class="shelf" id="shelf" tabindex="0" aria-label="Platen in dit vak"></div><button class="smode" id="smode" aria-label="Wissel tussen ruggen en hoezen"></button></div>
     <div class="now" id="nowInfo"></div>
     <div id="sotdCard"></div>
     <div class="navr"><button id="prevBtn" aria-label="Vorige">‹</button><button class="put" id="putBtn">Op de draaitafel</button><button id="openBtn">Info</button><button id="nextBtn" aria-label="Volgende">›</button></div>
@@ -611,27 +620,62 @@ function applyFilter(){
 }
 $('#q').addEventListener('input',e=>{S.q=e.target.value;clearTimeout(S.qt);S.qt=setTimeout(applyFilter,180)});
 $('#sort').value=S.sort;$('#sort').addEventListener('change',e=>{S.sort=e.target.value;store.set('sort',S.sort);applyFilter()});
+/* ---- the shelf: a curved wall of spines that fans open into sleeves (pinch or the toggle) ---- */
+const SH={m:store.get('shelfMode',1)?1:0,W:0,H:0,s:0,t:0,shown:new Set(),touch:false,anim:0};
+function shelfDims(){const sh=$('#shelf');SH.W=sh.clientWidth;SH.H=sh.clientHeight;if(!SH.W)return;
+  SH.s=Math.round(Math.min(SH.H*.6,SH.W*.42,250));SH.t=Math.max(10,Math.round(SH.s*.068));
+  sh.style.setProperty('--s',SH.s+'px');sh.style.setProperty('--t',SH.t+'px')}
+const lerp=(a,b,k)=>a+(b-a)*k;
+function pitch(){if(!SH.t)shelfDims();return lerp(SH.t+1.5,SH.s*.22,SH.m)||14}
+function setTrack(){const t=$('#shelfTrack');if(t)t.style.width=Math.max(0,(S.list.length-1)*pitch())+'px'}
+function inkFor(c){let l=.5,m;if((m=/rgb\((\d+),\s*(\d+),\s*(\d+)/.exec(c)))l=(.299*m[1]+.587*m[2]+.114*m[3])/255;else if((m=/hsl\([^)]*?(\d+)%\s*\)$/.exec(c)))l=m[1]/100;return l>.58?'#1d1d1b':'#f4efe4'}
+function buildRec(e,i){if(e.dataset.b)return;e.dataset.b=1;const r=S.list[i],cv=cvHTML(r).replace(' loading="lazy"','');
+  e.innerHTML=`<div class="sp"><b>${esc(r.artist)} &bull; ${esc(r.title)}</b><small>${esc(r.catno||r.year||'')}</small></div><div class="fc r cv">${cv}</div><div class="fc l">${cv}</div>`;
+  const [a]=pal(r);e.style.setProperty('--edge',a);e.style.setProperty('--spi',inkFor(a));e.dataset.tinted=1;
+  const u=r.thumb||r.cover;if(u&&!/spacer\.gif/.test(u))edgeColor(u).then(c=>{if(c){e.style.setProperty('--edge',c);e.style.setProperty('--spi',inkFor(c))}})}
+function paintMode(){$('#smode').innerHTML=SH.m>.5?'<svg viewBox="0 0 24 24"><path d="M6 4v16M10 4v16M14 4v16M18 4v16"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 6l5 12M9 5l4 14M15 5l-4 14M20 6l-5 12"/></svg>'}
 function renderShelf(){
-  const sh=$('#shelf');
+  const sh=$('#shelf');SH.shown.clear();
   if(!S.list.length){sh.innerHTML='';S.recs=[];$('#nowInfo').innerHTML=`<div class="empty">${S.user?'Niks gevonden met deze filters.':'Koppel je Discogs bij Profiel, of probeer de demo.'}</div>`;$('#countInfo').textContent='';return}
-  sh.innerHTML=S.list.map((r,i)=>`<button class="rec" data-i="${i}" aria-label="${esc(r.artist+' – '+r.title)}"><div class="cv">${cvHTML(r)}</div></button>`).join('');
-  S.recs=[...sh.children];S.lastRange=[0,-1];sh.scrollLeft=0;S.center=-1;
+  sh.innerHTML=`<div class="ring" id="ring">${S.list.map((r,i)=>`<div class="rec" role="button" data-i="${i}" aria-label="${esc(r.artist+' – '+r.title)}" style="display:none"></div>`).join('')}</div><div class="track" id="shelfTrack"></div>`;
+  S.recs=[...$('#ring').children];sh.scrollLeft=0;S.center=-1;setTrack();paintMode();
   requestAnimationFrame(layout);
-  $('#countInfo').textContent=`${S.list.length} ${S.list.length===1?'plaat':'platen'}`;
+  $('#countInfo').textContent=`${S.list.length} ${S.list.length===1?'plaat':'platen'} · knijp om te wisselen tussen ruggen en hoezen`;
 }
-function pitch(){const r=S.recs?.[0];if(!r)return 64;return r.offsetWidth+2*parseFloat(getComputedStyle(r).marginLeft)}
 function layout(){
   const sh=$('#shelf');if(!S.recs||!S.recs.length)return;
-  const p=pitch(),x=sh.scrollLeft/p,c=Math.round(x),R=16;
-  const lo=Math.max(0,c-R),hi=Math.min(S.recs.length-1,c+R);
-  for(let i=S.lastRange[0];i<=S.lastRange[1];i++){if(i<lo||i>hi){const e=S.recs[i];if(e){const s=i<c?1:-1;e.style.transform=`rotateY(${72*s}deg)`;e.style.zIndex=1;e.classList.toggle('r',s<0)}}}
-  for(let i=lo;i<=hi;i++){const e=S.recs[i],d=i-x;tint(e,S.list[i]);const a=Math.min(1,Math.abs(d)),s=Math.sign(d);
-    e.style.transform=`translateX(${s*a*24}px) translateZ(${(1-a)*90}px) rotateY(${-s*a*72}deg)`;e.style.zIndex=500-Math.round(Math.abs(d)*10);
-    e.style.setProperty('--sh',(a*.55).toFixed(2));e.style.setProperty('--ea',Math.min(1,a*2).toFixed(2));e.classList.toggle('r',d<0)}
-  S.lastRange=[lo,hi];
-  if(c!==S.center){S.center=Math.max(0,Math.min(S.list.length-1,c));const r=S.list[S.center];if(r)$('#nowInfo').innerHTML=`<b>${esc(r.title)}</b><span>${esc(r.artist)}${r.year?' · '+r.year:''}${r.label?' · '+esc(r.label):''}</span>`}
+  if(sh.clientWidth!==SH.W||sh.clientHeight!==SH.H){shelfDims();setTrack()}if(!SH.W)return;
+  const m=SH.m,p=pitch(),x=sh.scrollLeft/p,c=Math.round(x),hw=SH.W/2,n=S.recs.length;
+  $('#ring')?.classList.toggle('spines',m<.03);const gap=SH.s*.3*m,A=40*m,R=Math.ceil((hw+SH.s*.6*m)/p)+3;
+  const lo=Math.max(0,c-R),hi=Math.min(n-1,c+R),now=new Set();
+  for(let i=lo;i<=hi;i++){const e=S.recs[i],d=i-x;buildRec(e,i);
+    const u=d*p+gap*Math.tanh(d*2.4),q=Math.max(-1.4,Math.min(1.4,u/hw));
+    const z=lerp(58,34,m)*q*q,ry=-lerp(26,8,m)*q,phi=-A*Math.tanh(d*1.9);
+    e.style.transform=`translate3d(${u.toFixed(1)}px,0,${z.toFixed(1)}px) rotateY(${(ry+phi).toFixed(2)}deg)`;
+    e.style.zIndex=100+Math.round(Math.abs(d)*10);e.style.setProperty('--sh',Math.min(.5,Math.abs(q)*.32+(m*Math.min(1,Math.abs(d))*.12)).toFixed(2));
+    if(!SH.shown.has(i))e.style.display='';now.add(i)}
+  SH.shown.forEach(i=>{if(!now.has(i)&&S.recs[i])S.recs[i].style.display='none'});SH.shown=now;
+  const cc=Math.max(0,Math.min(n-1,c));
+  if(cc!==S.center){S.center=cc;const r=S.list[S.center];if(r)$('#nowInfo').innerHTML=`<b>${esc(r.title)}</b><span>${esc(r.artist)}${r.year?' · '+r.year:''}${r.label?' · '+esc(r.label):''}</span>`}
 }
-let raf=0;$('#shelf').addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;layout()})},{passive:true});
+/* switch spines <-> sleeves while keeping the same record in the middle */
+function setMode(m,x){const sh=$('#shelf');if(x==null)x=sh.scrollLeft/pitch();SH.m=m;setTrack();sh.scrollLeft=x*pitch();layout()}
+function animMode(to){cancelAnimationFrame(SH.anim);const sh=$('#shelf'),x=sh.scrollLeft/pitch(),from=SH.m,t0=performance.now(),D=520;
+  const xt=to>.5?Math.round(x):x;
+  const step=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);setMode(lerp(from,to,e),lerp(x,xt,e));if(k<1)SH.anim=requestAnimationFrame(step);else{store.set('shelfMode',to);paintMode()}};
+  SH.anim=requestAnimationFrame(step)}
+$('#smode').onclick=()=>animMode(SH.m>.5?0:1);
+(()=>{const st=$('#shelf');let d0=0,m0=0,x0=0;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  st.addEventListener('touchstart',e=>{SH.touch=true;if(e.touches.length===2){cancelAnimationFrame(SH.anim);d0=dist(e.touches);m0=SH.m;x0=st.scrollLeft/pitch()}},{passive:true});
+  st.addEventListener('touchmove',e=>{if(e.touches.length!==2||!d0)return;e.preventDefault();setMode(Math.max(0,Math.min(1,m0+Math.log2(dist(e.touches)/d0)*1.6)),x0)},{passive:false});
+  st.addEventListener('touchend',e=>{if(e.touches.length)return;SH.touch=false;if(d0){d0=0;animMode(SH.m>.5?1:0)}else snapSoon()},{passive:true});
+  // trackpad / ctrl+wheel pinch on desktop
+  st.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();cancelAnimationFrame(SH.anim);setMode(Math.max(0,Math.min(1,SH.m-e.deltaY*.01)));clearTimeout(SH.wt);SH.wt=setTimeout(()=>animMode(SH.m>.5?1:0),160)},{passive:false});
+  addEventListener('resize',()=>{if(S.view==='spin'){const x=st.scrollLeft/pitch();shelfDims();setTrack();st.scrollLeft=x*pitch();layout()}});
+})();
+/* in sleeve mode, settle on a record once scrolling stops */
+function snapSoon(){clearTimeout(SH.snap);SH.snap=setTimeout(()=>{if(SH.touch||SH.m<.5||rolling)return;const sh=$('#shelf'),p=pitch(),x=sh.scrollLeft/p;if(Math.abs(x-Math.round(x))>.03)sh.scrollTo({left:Math.round(x)*p,behavior:'smooth'})},150)}
+let raf=0;$('#shelf').addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;layout()});snapSoon()},{passive:true});
 function goTo(i){i=Math.max(0,Math.min(S.list.length-1,i));$('#shelf').scrollTo({left:i*pitch(),behavior:'smooth'})}
 $('#shelf').addEventListener('click',e=>{const b=e.target.closest('.rec');if(!b)return;const i=+b.dataset.i;if(i===S.center)putOnDeck(S.list[i],b.querySelector('.cv'));else goTo(i)});
 $('#prevBtn').onclick=()=>goTo(S.center-1);$('#nextBtn').onclick=()=>goTo(S.center+1);
@@ -825,7 +869,7 @@ function storeSlots(){const pf=prefs();const ts=[...pf.styles,...tasteStyles().m
   return ts.slice(0,6).map(g=>({genre:g,recs:S.coll.filter(r=>(r.styles||[]).includes(g)||(r.genres||[]).includes(g)).slice(0,8).map(roomRec)}))}
 function feedStore(){if(!ST())return;S.storeSlots=storeSlots();ST().setData(S.storeSlots)}
 function ensureStore(){if(ST()){return}if(storeLoading)return;storeLoading=true;
-  import('./store.js?v=20261204a').catch(()=>{const l=$('#storeLoad');if(l)l.textContent='De winkel laden lukt niet. Kies hierboven een genre.'})}
+  import('./store.js?v=20261206a').catch(()=>{const l=$('#storeLoad');if(l)l.textContent='De winkel laden lukt niet. Kies hierboven een genre.'})}
 window.addEventListener('storeready',()=>{feedStore();ST().on.pick=k=>openBin(k)});
 function setDig(mode){$('#v-swipe').dataset.dig=mode;S.dig=mode;
   if(mode==='store'){if(P.rec&&S.sdeck.includes(P.rec))P.a.pause();ST()&&ST().overview()}}
@@ -921,7 +965,7 @@ let scan=null;
 function validCode(c){if(/^\d{6,7}$/.test(c))return true;if(!/^(\d{8}|\d{12,13})$/.test(c))return false;const d=c.split('').map(Number),k=d.pop();let t=0;d.reverse().forEach((x,i)=>t+=x*(i%2?1:3));return (10-t%10)%10===k}
 async function getDetector(){const F=['ean_13','ean_8','upc_a','upc_e'];
   if('BarcodeDetector' in window){try{const sup=await BarcodeDetector.getSupportedFormats();if(sup.includes('ean_13'))return new BarcodeDetector({formats:F})}catch(e){}}
-  const m=await import('./scanlib.js?v=20261204a');return new m.BarcodeDetector({formats:F})}
+  const m=await import('./scanlib.js?v=20261206a');return new m.BarcodeDetector({formats:F})}
 function stopScan(){if(!scan)return;clearTimeout(scan.t);scan.stream.getTracks().forEach(t=>t.stop());scan=null;$('#reader').innerHTML='';$('#reader').classList.remove('on');$('#camBtn').textContent='Start camera'}
 async function startScan(){const b=$('#camBtn'),box=$('#reader');b.disabled=true;b.textContent='Camera starten…';
   try{const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}});
@@ -1089,6 +1133,6 @@ boot();
 }
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="room.js?v=20261204a"></script>
+<script type="module" src="room.js?v=20261206a"></script>
 </body>
 </html>
